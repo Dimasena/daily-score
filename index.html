@@ -482,7 +482,20 @@ function parseRich(txt) {
   if (slp.length) out.sleep = Math.round(slp.reduce((a,p)=>a+p.n,0)*100)/100;
   for (const k of ['ex','kcal','steps']) if (sec[k] || sec[k+'d'])
     out[k] = Math.round(pairs(k, k+'d', val).filter(p => p.t >= mid.getTime() - 60e3).reduce((a,p)=>a+p.n,0));
-  return Object.keys(out).length ? out : null;
+  // Earlier days: daily totals, average HRV, lowest resting HR, sleep by wake-up day
+  const hist = {}, put = (t, f, n, how) => { const k = keyOf(new Date(t)); if (k === keyOf(new Date())) return;
+    const d = hist[k] || (hist[k] = {}), a = d['_'+f] || (d['_'+f] = []); a.push(n); d[f] = how(a); };
+  const sum = a => Math.round(a.reduce((x,y)=>x+y,0)*100)/100, avg = a => Math.round(sum(a)/a.length*10)/10;
+  for (const k of ['ex','kcal','steps']) pairs(k, k+'d', val).forEach(p => put(p.t, k, p.n, a => Math.round(sum(a))));
+  pairs('hrv','hrvd',val).forEach(p => put(p.t, 'hrv', p.n, avg));
+  pairs('rhr','rhrd',val).forEach(p => put(p.t, 'rhr', p.n, a => Math.min(...a)));
+  pairs('slp','slpd',parseSleep).forEach(p => put(p.t, 'sleep', p.n, sum));
+  for (const k in hist) { for (const f in hist[k]) if (f[0] === '_') delete hist[k][f];
+    for (const f of ['ex','kcal','steps']) if (hist[k][f] === 0) delete hist[k][f];
+    if (!Object.keys(hist[k]).length) delete hist[k]; }
+  if (!Object.keys(out).length && !Object.keys(hist).length) return null;
+  Object.defineProperty(out, 'history', {value: hist, enumerable: false});
+  return out;
 }
 function parseImport(txt) {
   if (/\n#[a-z]+\n/.test(txt)) return parseRich(txt);
@@ -559,7 +572,8 @@ function importFromUrl(){ const q = urlData(); if (!q) return; let o = null, err
   try { o = parseImport(q); } catch(e) { err = String(e); }
   try { localStorage.setItem('dailyscore.lastImport', JSON.stringify({at: new Date().toISOString(), raw: q, out: o, err})); } catch(e) {}
   const t = $('toast');
-  if (o) { applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); }
+  if (o) { if (o.history) { clearDemo(); for (const k in o.history) { const d = day(k); Object.assign(d, o.history[k]); } }
+    applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); }
   else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
   t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
   history.replaceState(null,'',location.pathname); }
