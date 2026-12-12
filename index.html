@@ -550,14 +550,15 @@ $('resGo').addEventListener('click', () => {
 });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
-(function(){ const q = new URLSearchParams(location.search).get('d'); if (!q) return; let o = null, err = '';
+function importFromUrl(){ const q = new URLSearchParams(location.hash.slice(1)).get('d') || new URLSearchParams(location.search).get('d'); if (!q) return; let o = null, err = '';
   try { o = parseImport(q); } catch(e) { err = String(e); }
   try { localStorage.setItem('dailyscore.lastImport', JSON.stringify({at: new Date().toISOString(), raw: q, out: o, err})); } catch(e) {}
   const t = $('toast');
   if (o) { applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); }
   else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
   t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
-  history.replaceState(null,'',location.pathname); })();
+  history.replaceState(null,'',location.pathname); }
+importFromUrl(); addEventListener('hashchange', importFromUrl);
 
 /* sample week on first open, so the screens aren't empty */
 if (!Object.keys(S.days).length) {
