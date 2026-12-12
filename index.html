@@ -469,7 +469,7 @@ function parseRich(txt) {
   for (let i = 1; i < segs.length; i += 2) sec[segs[i]] = segs[i+1].split('\n').map(x => x.trim()).filter(Boolean);
   const now = Date.now(), H = 3600e3, mid = new Date(); mid.setHours(0,0,0,0);
   const pairs = (vk, dk, f) => { const v = sec[vk]||[], d = sec[dk]||[], r = [];
-    for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i]), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n}); } return r; };
+    for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i].replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2')), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n}); } return r; };
   const val = x => num((x.match(/-?\d[\d\s\u00a0.,']*/)||[''])[0].trim());
   const hrv = pairs('hrv','hrvd',val).filter(p => now - p.t <= 24*H);
   if (hrv.length) out.hrv = Math.round(hrv.reduce((a,p)=>a+p.n,0)/hrv.length*10)/10;
@@ -550,7 +550,9 @@ $('resGo').addEventListener('click', () => {
 });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
-function importFromUrl(){ const q = new URLSearchParams(location.hash.slice(1)).get('d') || new URLSearchParams(location.search).get('d'); if (!q) return; let o = null, err = '';
+function urlData(){ const m = /[#&?]d=([^&#]*)/.exec(location.hash) || /[?&]d=([^&#]*)/.exec(location.search); if (!m) return '';
+  try { return decodeURIComponent(m[1]); } catch(e) { return decodeURIComponent(m[1].replace(/%(?![0-9a-f]{2})/gi,'%25')); } }
+function importFromUrl(){ const q = urlData(); if (!q) return; let o = null, err = '';
   try { o = parseImport(q); } catch(e) { err = String(e); }
   try { localStorage.setItem('dailyscore.lastImport', JSON.stringify({at: new Date().toISOString(), raw: q, out: o, err})); } catch(e) {}
   const t = $('toast');
