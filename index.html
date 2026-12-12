@@ -439,7 +439,10 @@ function renderCharge() {
 }
 function renderSetup() {
   try { const li = JSON.parse(localStorage.getItem('dailyscore.lastImport')||'null'); $('lastImpCard').hidden = !li;
-    if (li) $('lastImp').textContent = `${li.at}\nresult: ${JSON.stringify(li.out)} ${li.err}\n\n${li.raw}`; } catch(e) {}
+    if (li) { const segs = li.raw.replace(/\r/g,'').split(/\n?#([a-z]+)\n/), lines = [];
+      for (let i = 1; i < segs.length; i += 2) { const v = segs[i+1].split('\n').map(x=>x.trim()).filter(Boolean);
+        lines.push(`${segs[i]} (${v.length}): ${v.slice(0,4).map(x => x.replace(/^2026-/,'').replace(/:\d\d([ +-]\d\d:\d\d)?$/,'')).join(' | ')}`); }
+      $('lastImp').textContent = `${li.at}\nresult: ${JSON.stringify(li.out)} ${li.err}\n\n${lines.join('\n')}`; } } catch(e) {}
   $('sBed').value = S.set.bed; $('sLead').value = S.set.lead; $('sNeed').value = S.set.need; $('sSteps').value = S.set.steps;
   $('leadTxt').textContent = S.set.lead;
   $('chargeAt').textContent = chargeTime();
