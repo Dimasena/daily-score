@@ -471,8 +471,8 @@ function parseRich(txt) {
   if (rhr.length) out.rhr = rhr[0].n;
   const slp = pairs('slp','slpd',parseSleep).filter(p => now - p.t <= 20*H);
   if (slp.length) out.sleep = Math.round(slp.reduce((a,p)=>a+p.n,0)*100)/100;
-  const ex = pairs('ex','exd',val);
-  out.ex = ex.filter(p => p.t >= mid.getTime()).reduce((a,p)=>a+p.n,0);
+  for (const k of ['ex','kcal','steps']) if (sec[k] || sec[k+'d'])
+    out[k] = Math.round(pairs(k, k+'d', val).filter(p => p.t >= mid.getTime() - 60e3).reduce((a,p)=>a+p.n,0));
   return Object.keys(out).length ? out : null;
 }
 function parseImport(txt) {
