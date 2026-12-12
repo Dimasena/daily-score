@@ -173,6 +173,10 @@ summary{font-weight:600;cursor:pointer;min-height:32px}
 
   <!-- SETUP -->
   <section class="view" id="v-setup" hidden>
+    <div class="card" id="lastImpCard" hidden>
+      <h2>Last import</h2>
+      <pre id="lastImp" style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:320px;overflow:auto;margin:0"></pre>
+    </div>
     <div class="card">
       <h2>Your targets</h2>
       <div class="grid2">
@@ -434,6 +438,8 @@ function renderCharge() {
   $('chargeP').textContent = inWin ? `Bed in ${left} min. Charge now so it lasts the night and you get a sleep score.` : 'Even 20 minutes on the charger now beats no sleep data at all.';
 }
 function renderSetup() {
+  try { const li = JSON.parse(localStorage.getItem('dailyscore.lastImport')||'null'); $('lastImpCard').hidden = !li;
+    if (li) $('lastImp').textContent = `${li.at}\nresult: ${JSON.stringify(li.out)} ${li.err}\n\n${li.raw}`; } catch(e) {}
   $('sBed').value = S.set.bed; $('sLead').value = S.set.lead; $('sNeed').value = S.set.need; $('sSteps').value = S.set.steps;
   $('leadTxt').textContent = S.set.lead;
   $('chargeAt').textContent = chargeTime();
@@ -544,7 +550,14 @@ $('resGo').addEventListener('click', () => {
 });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
-try { const q = new URLSearchParams(location.search).get('d'); if (q) { const o = parseImport(q); if (o) { applyData(today(), o); const t = $('toast'); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); t.hidden = false; setTimeout(() => t.hidden = true, 3500); } history.replaceState(null,'',location.pathname); } } catch(e) {}
+(function(){ const q = new URLSearchParams(location.search).get('d'); if (!q) return; let o = null, err = '';
+  try { o = parseImport(q); } catch(e) { err = String(e); }
+  try { localStorage.setItem('dailyscore.lastImport', JSON.stringify({at: new Date().toISOString(), raw: q, out: o, err})); } catch(e) {}
+  const t = $('toast');
+  if (o) { applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); }
+  else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
+  t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
+  history.replaceState(null,'',location.pathname); })();
 
 /* sample week on first open, so the screens aren't empty */
 if (!Object.keys(S.days).length) {
