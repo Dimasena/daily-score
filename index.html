@@ -456,7 +456,27 @@ function parseSleep(v) {
   if (!hit) { const n = num((v.match(/\d[\d\s.,]*/)||[''])[0]); if (!isFinite(n)) return NaN; t = n > 1440 ? n/3600 : n > 24 ? n/60 : n; }
   return Math.round(t*100)/100;
 }
+function parseRich(txt) {
+  const segs = txt.replace(/\r/g,'').split(/\n?#([a-z]+)\n/);
+  if (segs.length < 3) return null;
+  const out = parseImport(segs[0]) || {}, sec = {};
+  for (let i = 1; i < segs.length; i += 2) sec[segs[i]] = segs[i+1].split('\n').map(x => x.trim()).filter(Boolean);
+  const now = Date.now(), H = 3600e3, mid = new Date(); mid.setHours(0,0,0,0);
+  const pairs = (vk, dk, f) => { const v = sec[vk]||[], d = sec[dk]||[], r = [];
+    for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i]), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n}); } return r; };
+  const val = x => num((x.match(/-?\d[\d\s\u00a0.,']*/)||[''])[0].trim());
+  const hrv = pairs('hrv','hrvd',val).filter(p => now - p.t <= 24*H);
+  if (hrv.length) out.hrv = Math.round(hrv.reduce((a,p)=>a+p.n,0)/hrv.length*10)/10;
+  const rhr = pairs('rhr','rhrd',val).filter(p => now - p.t <= 36*H).sort((a,b)=>b.t-a.t);
+  if (rhr.length) out.rhr = rhr[0].n;
+  const slp = pairs('slp','slpd',parseSleep).filter(p => now - p.t <= 20*H);
+  if (slp.length) out.sleep = Math.round(slp.reduce((a,p)=>a+p.n,0)*100)/100;
+  const ex = pairs('ex','exd',val);
+  out.ex = ex.filter(p => p.t >= mid.getTime()).reduce((a,p)=>a+p.n,0);
+  return Object.keys(out).length ? out : null;
+}
 function parseImport(txt) {
+  if (/\n#[a-z]+\n/.test(txt)) return parseRich(txt);
   const out = {}; let any = false;
   const re = /([a-z]+)\s*[=:]\s*([^=]*?)(?=\s+[a-z]+\s*[=:]|$)/gi; let m;
   while ((m = re.exec(txt.replace(/\n/g,' ')))) {
@@ -524,7 +544,7 @@ $('resGo').addEventListener('click', () => {
 });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
-try { const q = new URLSearchParams(location.search).get('d'); if (q) { const o = parseImport(q); if (o) { applyData(today(), o); const t = $('toast'); t.textContent = 'Apple Watch data imported'; t.hidden = false; setTimeout(() => t.hidden = true, 3500); } history.replaceState(null,'',location.pathname); } } catch(e) {}
+try { const q = new URLSearchParams(location.search).get('d'); if (q) { const o = parseImport(q); if (o) { applyData(today(), o); const t = $('toast'); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); t.hidden = false; setTimeout(() => t.hidden = true, 3500); } history.replaceState(null,'',location.pathname); } } catch(e) {}
 
 /* sample week on first open, so the screens aren't empty */
 if (!Object.keys(S.days).length) {
