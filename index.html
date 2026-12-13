@@ -154,7 +154,7 @@ nav button[aria-current=page] svg{color:var(--green)}
   <!-- TODAY -->
   <section class="view" id="v-today">
     <div class="card charge" id="standalone" hidden style="border-color:var(--blue);background:#071a2b">
-      <div><b>This icon can't get Health imports</b><p style="color:#b9d6f1">iPhone keeps a separate copy of the data for icons added with “Open as Web App” on. The Shortcut saves your numbers in Safari. Use a Home Screen icon added with “Open as Web App” turned off.</p></div>
+      <div><b>Turn on Sync for this icon</b><p style="color:#b9d6f1">iPhone keeps a separate copy of the data for Home Screen web apps, and the Shortcut saves your numbers in Safari. Set up Sync on the Setup tab and this icon gets every import.</p></div>
     </div>
     <div class="card demo" id="demo" hidden><span class="sub">You're looking at a sample week. Clear it when you add your own data.</span><button class="btn alt" id="clearDemo" style="flex:0 0 auto">Clear sample</button></div>
     <div class="card charge" id="charge" hidden>
@@ -218,6 +218,15 @@ nav button[aria-current=page] svg{color:var(--green)}
       <h2>Last import</h2>
       <pre id="lastImp" style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:320px;overflow:auto;margin:0"></pre>
     </div>
+    <div class="card">
+      <h2>Sync</h2>
+      <p class="note">Keeps Safari, the Home Screen icon and the Shortcut's imports in step through a Google Sheet in your own account.</p>
+      <label class="field"><span>Sync link</span><input id="syncUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec?k=…"></label>
+      <div class="row"><button class="btn" id="syncNow">Sync now</button><button class="btn alt" id="syncCopy">Copy setup link</button></div>
+      <div class="msg" id="syncMsg"></div>
+      <p class="note">Open the setup link in Safari, then Share › Add to Home Screen with “Open as Web App” on. Both get connected.</p>
+    </div>
+
     <div class="card">
       <h2>Your targets</h2>
       <div class="grid2">
@@ -330,8 +339,53 @@ const HABITS = [
 const HMAX = HABITS.reduce((a,h)=>a+h.p,0);
 
 let S = {days:{}, set:{bed:'23:00', lead:60, need:8, steps:10000}};
-try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S.days = o.days||{}; Object.assign(S.set, o.set||{}); } } catch(e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S.days = o.days||{}; Object.assign(S.set, o.set||{}); S.setU = o.setU||0; if (o.demo) S.demo = true; } } catch(e) {}
+const save = (push = true) => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} if (push) scheduleSync(); };
+
+/* ---------- sync through your own Google Sheet (see sync/Code.gs) ---------- */
+const SK = 'dailyscore.sync';
+let SY = {url:'', hash:{}, setHash:'', at:0, err:''};
+try { Object.assign(SY, JSON.parse(localStorage.getItem(SK)||'{}')); } catch(e) {}
+const saveSY = () => { try { localStorage.setItem(SK, JSON.stringify(SY)); } catch(e) {} };
+const strip = d => { const c = Object.assign({}, d); delete c.u; delete c.demo; return JSON.stringify(c); };
+const EMPTY = strip({habits:{}});
+let syncing = false, syncAgain = false, syncT = 0;
+function scheduleSync() { if (!SY.url) return; clearTimeout(syncT); syncT = setTimeout(sync, 1500); }
+async function sync() {
+  if (!SY.url) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; clearTimeout(syncT);
+  try {
+    const now = Date.now(), days = {};
+    for (const k in S.days) { const d = S.days[k]; if (d.demo) continue; const h = strip(d);
+      if (h === EMPTY && !SY.hash[k]) continue; if (SY.hash[k] !== h) { d.u = now; days[k] = d; } }
+    const body = {days};
+    if (SY.setHash !== JSON.stringify(S.set)) { S.setU = now; body.set = S.set; body.setU = now; }
+    const r = await fetch(SY.url, {method:'POST', body: JSON.stringify(body), headers:{'Content-Type':'text/plain;charset=utf-8'}});
+    const o = await r.json();
+    if (o.error) throw new Error(o.error);
+    let changed = false;
+    if (S.demo && Object.keys(o.days||{}).length) { clearDemo(false); changed = true; }
+    for (const k in o.days) { const sd = o.days[k], ld = S.days[k];
+      if (!ld || ld.demo || (sd.u||0) > (ld.u||0)) { S.days[k] = sd; changed = true; }
+      SY.hash[k] = strip(S.days[k]); }
+    if (o.set && (o.setU||0) > (S.setU||0)) { Object.assign(S.set, o.set); S.setU = o.setU; changed = true; }
+    SY.setHash = JSON.stringify(S.set);
+    SY.at = Date.now(); SY.err = '';
+    save(false);
+    if (changed) render();
+  } catch(e) { SY.err = String(e && e.message || e); }
+  saveSY(); syncing = false; renderSync();
+  if (syncAgain) { syncAgain = false; sync(); }
+}
+function setSyncUrl(u) {
+  u = (u||'').trim();
+  if (u && !/^https:\/\/script\.google(usercontent)?\.com\/.+[?&]k=./.test(u)) return false;
+  if (u !== SY.url) { SY = {url:u, hash:{}, setHash:'', at:0, err:''}; saveSY(); }
+  return true;
+}
+function syncFromHash() { const m = /[#&]sync=([^&]+)/.exec(location.hash); if (!m) return false;
+  try { return setSyncUrl(decodeURIComponent(m[1])); } catch(e) { return false; } }
 
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,'0');
@@ -520,7 +574,7 @@ function renderSetup() {
   $('chargeAt').textContent = chargeTime();
   $('notifTxt').textContent = `Charge your Apple Watch now 🔋 Bed at ${S.set.bed} — a full watch means a sleep score tomorrow.`;
 }
-function render() { $('standalone').hidden = !(navigator.standalone || matchMedia('(display-mode: standalone)').matches); $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); }
+function render() { $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches); $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); }
 
 /* ---------- import ---------- */
 const ALIASES = {hrv:'hrv', rhr:'rhr', resting:'rhr', sleep:'sleep', kcal:'kcal', energy:'kcal', active:'kcal', cal:'kcal', ex:'ex', exercise:'ex', steps:'steps', step:'steps'};
@@ -583,7 +637,7 @@ function parseImport(txt) {
   }
   return any ? out : null;
 }
-function clearDemo() { if (!S.demo) return; for (const k in S.days) if (S.days[k].demo) delete S.days[k]; delete S.demo; save(); }
+function clearDemo(push = true) { if (!S.demo) return; for (const k in S.days) if (S.days[k].demo) delete S.days[k]; delete S.demo; save(push); }
 function applyData(k, o) { clearDemo(); const d = day(k); for (const f in o) d[f] = o[f]; save(); render(); }
 
 /* ---------- events ---------- */
@@ -640,6 +694,20 @@ $('resGo').addEventListener('click', () => {
   catch(e) { $('resMsg').className='msg err'; $('resMsg').textContent='That doesn’t look like a Daily Score backup.'; }
 });
 
+function renderSync() {
+  const m = $('syncMsg'); if (document.activeElement !== $('syncUrl')) $('syncUrl').value = SY.url;
+  if (!SY.url) { m.className = 'msg'; m.textContent = 'Not set up. Data stays on this phone only.'; }
+  else if (SY.err) { m.className = 'msg err'; m.textContent = 'Sync failed: ' + SY.err; }
+  else if (SY.at) { m.className = 'msg ok'; m.textContent = 'Synced at ' + new Date(SY.at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
+  else { m.className = 'msg'; m.textContent = 'Connecting…'; }
+  $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+}
+$('syncUrl').addEventListener('change', () => { if (setSyncUrl($('syncUrl').value)) { renderSync(); sync(); } else { $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'That isn’t a sync link. It starts with https://script.google.com and ends with ?k=…'; } });
+$('syncNow').addEventListener('click', () => { if (setSyncUrl($('syncUrl').value)) sync(); });
+$('syncCopy').addEventListener('click', () => { if (!SY.url) { $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'Add the sync link first.'; return; }
+  copy(location.origin + location.pathname + '#sync=' + encodeURIComponent(SY.url), $('syncCopy')); });
+addEventListener('hashchange', () => { if (syncFromHash()) { renderSync(); sync(); } });
+
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
 function urlData(){ const m = /[#&?]d=([^&#]*)/.exec(location.hash) || /[?&]d=([^&#]*)/.exec(location.search); if (!m) return '';
   try { return decodeURIComponent(m[1]); } catch(e) { return decodeURIComponent(m[1].replace(/%(?![0-9a-f]{2})/gi,'%25')); } }
@@ -651,7 +719,8 @@ function importFromUrl(){ const q = urlData(); if (!q) return; let o = null, err
     applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); }
   else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
   t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
-  history.replaceState(null,'',location.pathname); }
+  const keep = /[#&]sync=([^&]+)/.exec(location.hash);
+  history.replaceState(null,'',location.pathname + (keep ? '#sync=' + keep[1] : '')); }
 importFromUrl(); addEventListener('hashchange', importFromUrl);
 
 /* sample week on first open, so the screens aren't empty */
@@ -661,9 +730,10 @@ if (!Object.keys(S.days).length) {
   S.demo = true;
 }
 
-render();
+syncFromHash();
+render(); renderSync(); sync();
 setInterval(renderCharge, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (cur > today()) cur = today(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (cur > today()) cur = today(); render(); sync(); } });
 }
 </script>
 </body>
