@@ -153,6 +153,9 @@ nav button[aria-current=page] svg{color:var(--green)}
 
   <!-- TODAY -->
   <section class="view" id="v-today">
+    <div class="card charge" id="standalone" hidden style="border-color:var(--blue);background:#071a2b">
+      <div><b>This icon can't get Health imports</b><p style="color:#b9d6f1">iPhone keeps a separate copy of the data for icons added with “Open as Web App” on. The Shortcut saves your numbers in Safari. Use a Home Screen icon added with “Open as Web App” turned off.</p></div>
+    </div>
     <div class="card demo" id="demo" hidden><span class="sub">You're looking at a sample week. Clear it when you add your own data.</span><button class="btn alt" id="clearDemo" style="flex:0 0 auto">Clear sample</button></div>
     <div class="card charge" id="charge" hidden>
       <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="5" width="12" height="14" rx="3"/><path d="M9 5V2h6v3M9 19v3h6v-3M12.5 8.5 10.5 12h3l-2 3.5"/></svg>
@@ -517,7 +520,7 @@ function renderSetup() {
   $('chargeAt').textContent = chargeTime();
   $('notifTxt').textContent = `Charge your Apple Watch now 🔋 Bed at ${S.set.bed} — a full watch means a sleep score tomorrow.`;
 }
-function render() { $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); }
+function render() { $('standalone').hidden = !(navigator.standalone || matchMedia('(display-mode: standalone)').matches); $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); }
 
 /* ---------- import ---------- */
 const ALIASES = {hrv:'hrv', rhr:'rhr', resting:'rhr', sleep:'sleep', kcal:'kcal', energy:'kcal', active:'kcal', cal:'kcal', ex:'ex', exercise:'ex', steps:'steps', step:'steps'};
@@ -543,7 +546,9 @@ function parseRich(txt) {
   const pairs = (vk, dk, f) => { const v = sec[vk]||[], d = sec[dk]||[], r = [];
     for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i].replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2')), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n}); } return r; };
   const val = x => num((x.match(/-?\d[\d\s\u00a0.,']*/)||[''])[0].trim());
-  const hrv = pairs('hrv','hrvd',val).filter(p => now - p.t <= 24*H);
+  // HRV: average of today's readings, like the Health app; before the first reading of the day, use the last 24 h
+  const hrvAll = pairs('hrv','hrvd',val), hrvToday = hrvAll.filter(p => p.t >= mid.getTime());
+  const hrv = hrvToday.length ? hrvToday : hrvAll.filter(p => now - p.t <= 24*H);
   if (hrv.length) out.hrv = Math.round(hrv.reduce((a,p)=>a+p.n,0)/hrv.length*10)/10;
   const rhr = pairs('rhr','rhrd',val).filter(p => now - p.t <= 36*H).sort((a,b)=>b.t-a.t);
   if (rhr.length) out.rhr = rhr[0].n;
