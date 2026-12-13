@@ -1,9 +1,9 @@
 // Daily Score sync: keeps your days in a Google Sheet so Safari, the Home Screen icon
 // and the Shortcut's imports all see the same data.
-// Setup: paste into a new Apps Script project, replace KEY with a long random string,
+// Setup: paste into a new Apps Script project, then
 // Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
-// Your sync link is the web app URL + "?k=" + KEY.
-const KEY = 'REPLACE_WITH_A_LONG_RANDOM_KEY';
+// The first app that connects (Daily Score › Setup › Sync, or ...daily-score/#connect=<web app URL>)
+// claims a random key; after that only requests carrying that key are answered.
 
 function doGet(e) { return handle_(e, null); }
 function doPost(e) {
@@ -13,7 +13,16 @@ function doPost(e) {
 }
 
 function handle_(e, body) {
-  if (!e.parameter || e.parameter.k !== KEY || KEY.indexOf('REPLACE') === 0) return out_({error: 'wrong key'});
+  const props = PropertiesService.getScriptProperties();
+  const p = e.parameter || {};
+  if (p.claim) {
+    if (props.getProperty('key')) return out_({error: 'already connected; use the setup link from a connected app'});
+    const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    props.setProperty('key', key);
+    return out_({key: key});
+  }
+  const KEY = props.getProperty('key');
+  if (!KEY || p.k !== KEY) return out_({error: 'wrong key'});
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {

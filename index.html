@@ -221,7 +221,7 @@ nav button[aria-current=page] svg{color:var(--green)}
     <div class="card">
       <h2>Sync</h2>
       <p class="note">Keeps Safari, the Home Screen icon and the Shortcut's imports in step through a Google Sheet in your own account.</p>
-      <label class="field"><span>Sync link</span><input id="syncUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec?k=…"></label>
+      <label class="field"><span>Sync link</span><input id="syncUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
       <div class="row"><button class="btn" id="syncNow">Sync now</button><button class="btn alt" id="syncCopy">Copy setup link</button></div>
       <div class="msg" id="syncMsg"></div>
       <p class="note">Open the setup link in Safari, then Share › Add to Home Screen with “Open as Web App” on. Both get connected.</p>
@@ -384,6 +384,19 @@ function setSyncUrl(u) {
   if (u !== SY.url) { SY = {url:u, hash:{}, setHash:'', at:0, err:''}; saveSY(); }
   return true;
 }
+async function connect(url) {
+  url = url.trim().split(/[?#]/)[0];
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) throw new Error('That isn’t an Apps Script web app link (…/exec).');
+  const o = await (await fetch(url + '?claim=1')).json();
+  if (!o.key) throw new Error(o.error || 'no key');
+  setSyncUrl(url + '?k=' + o.key);
+  return SY.url;
+}
+async function connectFromHash() { const m = /[#&]connect=([^&]+)/.exec(location.hash); if (!m) return;
+  try { const link = await connect(decodeURIComponent(m[1]));
+    history.replaceState(null, '', location.pathname + '#sync=' + encodeURIComponent(link));
+    sync(); } catch(e) { SY.err = String(e.message || e); }
+  renderSync(); }
 function syncFromHash() { const m = /[#&]sync=([^&]+)/.exec(location.hash); if (!m) return false;
   try { return setSyncUrl(decodeURIComponent(m[1])); } catch(e) { return false; } }
 
@@ -702,11 +715,14 @@ function renderSync() {
   else { m.className = 'msg'; m.textContent = 'Connecting…'; }
   $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 }
-$('syncUrl').addEventListener('change', () => { if (setSyncUrl($('syncUrl').value)) { renderSync(); sync(); } else { $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'That isn’t a sync link. It starts with https://script.google.com and ends with ?k=…'; } });
+$('syncUrl').addEventListener('change', async () => { const v = $('syncUrl').value.trim();
+  if (/[?&]k=/.test(v) || !v) { if (setSyncUrl(v)) { renderSync(); sync(); return; } }
+  else { try { await connect(v); renderSync(); sync(); return; } catch(e) { $('syncMsg').className = 'msg err'; $('syncMsg').textContent = String(e.message || e); return; } }
+  $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'That isn’t a sync link. It starts with https://script.google.com.'; });
 $('syncNow').addEventListener('click', () => { if (setSyncUrl($('syncUrl').value)) sync(); });
 $('syncCopy').addEventListener('click', () => { if (!SY.url) { $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'Add the sync link first.'; return; }
   copy(location.origin + location.pathname + '#sync=' + encodeURIComponent(SY.url), $('syncCopy')); });
-addEventListener('hashchange', () => { if (syncFromHash()) { renderSync(); sync(); } });
+addEventListener('hashchange', () => { if (syncFromHash()) { renderSync(); sync(); } connectFromHash(); });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
 function urlData(){ const m = /[#&?]d=([^&#]*)/.exec(location.hash) || /[?&]d=([^&#]*)/.exec(location.search); if (!m) return '';
@@ -731,7 +747,7 @@ if (!Object.keys(S.days).length) {
 }
 
 syncFromHash();
-render(); renderSync(); sync();
+render(); renderSync(); sync(); connectFromHash();
 setInterval(renderCharge, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (cur > today()) cur = today(); render(); sync(); } });
 }
