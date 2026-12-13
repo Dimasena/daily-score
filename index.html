@@ -394,10 +394,10 @@ async function connect(url) {
 }
 async function connectFromHash() { const m = /[#&]connect=([^&]+)/.exec(location.hash); if (!m) return;
   try { const link = await connect(decodeURIComponent(m[1]));
-    history.replaceState(null, '', location.pathname + '#sync=' + encodeURIComponent(link));
+    history.replaceState(null, '', location.pathname + '?sync=' + encodeURIComponent(link));
     sync(); } catch(e) { SY.err = String(e.message || e); }
   renderSync(); }
-function syncFromHash() { const m = /[#&]sync=([^&]+)/.exec(location.hash); if (!m) return false;
+function syncFromHash() { const m = /[#&]sync=([^&]+)/.exec(location.hash) || /[?&]sync=([^&#]+)/.exec(location.search); if (!m) return false;
   try { return setSyncUrl(decodeURIComponent(m[1])); } catch(e) { return false; } }
 
 const $ = id => document.getElementById(id);
@@ -721,7 +721,7 @@ $('syncUrl').addEventListener('change', async () => { const v = $('syncUrl').val
   $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'That isn’t a sync link. It starts with https://script.google.com.'; });
 $('syncNow').addEventListener('click', () => { if (setSyncUrl($('syncUrl').value)) sync(); });
 $('syncCopy').addEventListener('click', () => { if (!SY.url) { $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'Add the sync link first.'; return; }
-  copy(location.origin + location.pathname + '#sync=' + encodeURIComponent(SY.url), $('syncCopy')); });
+  copy(location.origin + location.pathname + '?sync=' + encodeURIComponent(SY.url), $('syncCopy')); });
 addEventListener('hashchange', () => { if (syncFromHash()) { renderSync(); sync(); } connectFromHash(); });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
@@ -735,8 +735,7 @@ function importFromUrl(){ const q = urlData(); if (!q) return; let o = null, err
     applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); }
   else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
   t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
-  const keep = /[#&]sync=([^&]+)/.exec(location.hash);
-  history.replaceState(null,'',location.pathname + (keep ? '#sync=' + keep[1] : '')); }
+  history.replaceState(null,'',location.pathname + location.search); }
 importFromUrl(); addEventListener('hashchange', importFromUrl);
 
 /* sample week on first open, so the screens aren't empty */

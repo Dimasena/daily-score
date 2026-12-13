@@ -1,11 +1,19 @@
 {
   "name": "Daily Score",
   "short_name": "Daily Score",
-  "start_url": "./",
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    {"src": "icon.png", "sizes": "180x180", "type": "image/png"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {
+      "src": "icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
