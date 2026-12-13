@@ -7,15 +7,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Daily Score">
-<meta name="theme-color" content="#0a0f14">
-<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>Daily Score</title>
 <meta name="claude:search" content="A personal daily health tracker for iPhone that turns Apple Watch data into sleep, recovery and strain scores plus a 0 to 100 day score with habit points and streaks. You import numbers from Apple Health through a Shortcut or type them in, tick daily habits, and get a reminder to charge the watch before bed. Dark fitness-app look with three coloured rings, similar to a recovery and strain wearable app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0a0f14;--card:#121a22;--line:#1f2a35;--ink:#eef3f7;--mute:#8a9aa8;--green:#16d47b;--yellow:#f5c518;--red:#ff4d4d;--blue:#3aa0ff;--sleep:#8f86ff}
+:root{color-scheme:dark;--bg:#000;--card:#101417;--line:#1c2227;--ink:#f4f6f8;--mute:#86929c;--green:#19e56b;--yellow:#ffd60a;--red:#ff3b4e;--blue:#1f9cf0;--sleep:#8fb4d6}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
@@ -103,13 +104,46 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 details{border-top:1px solid var(--line);padding:10px 0}
 details:first-of-type{border-top:0}
 summary{font-weight:600;cursor:pointer;min-height:32px}
+.cap{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+h1{font-family:Inter,sans-serif;font-size:13px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+h2{font-family:Inter,sans-serif;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
+h2 .sub{letter-spacing:0;text-transform:none;font-weight:500}
+.card{border-radius:16px;border-color:var(--line)}
+.dials{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 0 6px}
+.dial{position:relative;text-align:center;border-radius:20px;padding:8px 4px 10px;min-height:44px;color:inherit}
+.dial[aria-pressed=true]{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.dial svg{width:100%;max-width:112px;display:block;margin:0 auto}
+.dial .v{position:absolute;left:0;right:0;top:8px;aspect-ratio:1;max-width:112px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:32px;line-height:1}
+.dial .v small{font-family:Inter;font-size:11px;font-weight:600;color:var(--mute);margin-top:3px}
+.dial .cap{margin-top:6px;display:block}
+.detail{padding:18px 16px}
+.detail .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
+.detail .head .num{font-size:44px;line-height:1}
+.detail p{margin:0 0 14px;color:#c9d2d9;font-size:15px}
+.stat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}
+.stat b{font-family:"Barlow Condensed",Inter,sans-serif;font-size:22px;font-weight:700}
+.stat em{font-style:normal;font-size:13px;margin-left:4px}
+.stat>span:last-child{display:flex;align-items:baseline;gap:10px}
+.up{color:var(--green)}.down{color:var(--red)}
+.track{position:relative;height:8px;border-radius:99px;background:#1c2329;margin:8px 0 18px}
+.track i{position:absolute;top:0;bottom:0;left:0;border-radius:99px;background:var(--blue)}
+.track u{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--ink)}
+.scorecard{display:flex;align-items:center;gap:16px}
+.scorecard .big{font-size:72px;line-height:.85;flex:none}
+.scorecard .streak{margin-top:6px;font-size:13px}
+.m{background:#0a0d10;border:1px solid var(--line)}
+.m small{font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+nav{background:rgba(0,0,0,.92)}
+nav button[aria-current=page]{background:none;color:var(--ink)}
+nav button[aria-current=page] svg{color:var(--green)}
+@media (prefers-reduced-motion:no-preference){.dial circle.p{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}}
 @media (prefers-reduced-motion:no-preference){.ring circle.p{transition:stroke-dashoffset .8s ease}.bar i{transition:height .5s ease}}
 </style>
 </head>
 <body>
 <main>
   <div class="top">
-    <h1>Daily Score</h1>
+    <h1>Daily&nbsp;Score</h1>
     <div class="date">
       <button id="prev" aria-label="Previous day">‹</button>
       <span id="dlabel">Today</span>
@@ -126,12 +160,16 @@ summary{font-weight:600;cursor:pointer;min-height:32px}
       <button id="chargeDone">Charging</button>
     </div>
 
-    <div class="card hero">
-      <div class="sub">Day score</div>
-      <div class="big num" id="dayScore">–</div>
-      <div class="sub" id="dayWord">Add today's data to get your score</div>
-      <div class="streak" id="streak">0 day streak</div>
-      <div class="rings" id="rings"></div>
+    <div class="dials" id="rings"></div>
+    <div class="card detail" id="detail"></div>
+
+    <div class="card">
+      <h2>Day score</h2>
+      <div class="scorecard">
+        <div class="big num" id="dayScore">–</div>
+        <div><div id="dayWord" style="font-weight:600">Add today's data to get your score</div>
+        <div class="streak" id="streak">0 day streak</div></div>
+      </div>
     </div>
 
     <div class="card">
@@ -362,6 +400,11 @@ function streak() {
 }
 
 /* ---------- render ---------- */
+let sel = 'recovery';
+function dial(id, label, val, max, color, text, unit) {
+  const r = 43, c = 2*Math.PI*r, f = val === null ? 0 : clamp(val/max,0,1);
+  return `<button class="dial" data-dial="${id}" aria-pressed="${sel===id}" aria-label="${label} ${text}${unit}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#1a2026" stroke-width="7"/><circle class="p" cx="50" cy="50" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-f)}" transform="rotate(-90 50 50)" style="filter:drop-shadow(0 0 4px ${val===null?'transparent':color})"/></svg><div class="v num" style="color:${val===null?'#4b5a67':'var(--ink)'}">${text}${unit&&val!==null?`<small>${unit}</small>`:''}</div><span class="cap">${label}</span></button>`;
+}
 function ring(label, val, max, color, text) {
   const r = 44, c = 2*Math.PI*r, f = val === null ? 0 : clamp(val/max,0,1);
   return `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#1d2833" stroke-width="9"/><circle class="p" cx="50" cy="50" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-f)}" transform="rotate(-90 50 50)"/></svg><div class="v num" style="color:${val===null?'#4b5a67':'var(--ink)'}">${text}</div><div class="l">${label}</div></div>`;
@@ -398,15 +441,41 @@ function renderToday() {
   const n = streak();
   $('streak').textContent = n + ' day streak' + (n ? '' : ' · score 50+ to start one');
   $('rings').innerHTML =
-    ring('Sleep', ss, 100, 'var(--sleep)', ss === null ? '–' : ss + '%') +
-    ring('Recovery', r, 100, col(r), r === null ? '–' : r + '%') +
-    ring('Strain', st, 21, 'var(--blue)', st === null ? '–' : st.toFixed(1));
+    dial('sleep', 'Sleep', ss, 100, 'var(--sleep)', ss === null ? '–' : ss, '%') +
+    dial('recovery', 'Recovery', r, 100, col(r), r === null ? '–' : r, '%') +
+    dial('strain', 'Strain', st, 21, 'var(--blue)', st === null ? '–' : st.toFixed(1), '');
+  $('detail').innerHTML = detailHTML(sel, d, r, st, ss);
   $('coach').innerHTML = coachText(cur);
   metricTiles(d, $('metrics'));
   $('habits').innerHTML = HABITS.map(h => `<li><label><input type="checkbox" data-h="${h.id}" ${d.habits[h.id]?'checked':''}><span>${h.t}</span><span class="pts">+${h.p}</span></label></li>`).join('');
   $('habitPts').textContent = habitPts(d) + ' / ' + HMAX + ' pts';
   $('dlabel').textContent = fmtLabel(cur);
   $('next').disabled = cur >= today();
+}
+function vsBase(k, f, v, unit, lowerBetter) {
+  const b = baseline(k, f); if (!has(v)) return '<b style="color:#4b5a67">–</b>';
+  let tag = '';
+  if (b) { const diff = v - b, good = lowerBetter ? diff < 0 : diff > 0;
+    tag = Math.abs(diff) < (lowerBetter ? 1 : 2) ? '<em class="sub">at baseline</em>' : `<em class="${good?'up':'down'}">${diff>0?'▲':'▼'} ${Math.abs(diff).toFixed(0)} <span class="sub">vs avg</span></em>`; }
+  return `<span>${tag}</span><b>${Math.round(v*10)/10}<em class="sub">${unit}</em></b>`;
+}
+const statRow = (label, right) => `<div class="stat"><span>${label}</span><span>${right}</span></div>`;
+const plain = (v, unit, dp) => has(v) ? `<b>${dp ? v.toFixed(dp) : Math.round(v).toLocaleString()}<em class="sub">${unit}</em></b>` : '<b style="color:#4b5a67">–</b>';
+function detailHTML(kind, d, r, st, ss) {
+  if (kind === 'sleep') {
+    const p = ss === null ? 'No sleep recorded. Wear the watch to bed with at least 30% battery to get a sleep score.' : ss >= 85 ? 'You met your sleep need. That sets you up for a strong recovery.' : `You slept ${d.sleep.toFixed(1)} h of the ${S.set.need} h you need. Lights out at ${S.set.bed} tonight to catch up.`;
+    return `<div class="head"><h2 style="margin:0">Sleep performance</h2><span class="num" style="color:var(--sleep)">${ss ?? '–'}${ss===null?'':'%'}</span></div><p>${p}</p>
+      ${statRow('Hours of sleep', plain(d.sleep, 'h', 1))}${statRow('Sleep need', `<b>${S.set.need}<em class="sub">h</em></b>`)}${statRow('Bedtime target', `<b>${S.set.bed}</b>`)}`;
+  }
+  if (kind === 'strain') {
+    const t = target(r), p = st === null ? 'No activity data yet. Import from Health to see your strain.' : Math.abs(t - st) <= 1.5 ? 'You hit your optimal strain for today.' : st < t ? `About ${(t - st).toFixed(1)} under today's target. A brisk walk or workout closes it.` : 'You went past your target. Prioritise sleep tonight.';
+    return `<div class="head"><h2 style="margin:0">Day strain</h2><span class="num" style="color:var(--blue)">${st === null ? '–' : st.toFixed(1)}</span></div><p>${p}</p>
+      <div class="track" aria-hidden="true"><i style="width:${(st ?? 0)/21*100}%"></i><u style="left:calc(${t/21*100}% - 1px)"></u></div>
+      ${statRow('Optimal strain', `<b>${t}</b>`)}${statRow('Active energy', plain(d.kcal, 'kcal'))}${statRow('Exercise', plain(d.ex, 'min'))}${statRow('Steps', plain(d.steps, ''))}`;
+  }
+  const p = r === null ? 'Add HRV, resting heart rate or sleep to get your recovery.' : r >= 67 ? 'Green. Your body is ready for a hard day.' : r >= 34 ? 'Yellow. Maintain: train normally but don’t overreach.' : 'Red. Take it easy and focus on rest today.';
+  return `<div class="head"><h2 style="margin:0">Recovery</h2><span class="num" style="color:${col(r)}">${r ?? '–'}${r===null?'':'%'}</span></div><p>${p}</p>
+    ${statRow('HRV', vsBase(cur,'hrv',d.hrv,'ms'))}${statRow('Resting HR', vsBase(cur,'rhr',d.rhr,'bpm',true))}${statRow('Sleep performance', ss === null ? '<b style="color:#4b5a67">–</b>' : `<b>${ss}<em class="sub">%</em></b>`)}`;
 }
 function renderTrends() {
   const keys = []; for (let i=6;i>=0;i--) keys.push(addDays(today(),-i));
@@ -524,6 +593,7 @@ document.querySelectorAll('nav button').forEach(b => b.addEventListener('click',
 $('prev').addEventListener('click', () => { cur = addDays(cur,-1); render(); });
 $('next').addEventListener('click', () => { if (cur < today()) { cur = addDays(cur,1); render(); } });
 $('habits').addEventListener('change', e => { const id = e.target.dataset.h; if (!id) return; day(cur).habits[id] = e.target.checked; save(); render(); });
+$('rings').addEventListener('click', e => { const b = e.target.closest('[data-dial]'); if (!b) return; sel = b.dataset.dial; renderToday(); });
 $('clearDemo').addEventListener('click', () => { clearDemo(); render(); });
 $('chargeDone').addEventListener('click', () => { day(today()).habits.charged = true; save(); render(); });
 
