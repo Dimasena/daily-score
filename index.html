@@ -746,6 +746,8 @@ if (!Object.keys(S.days).length) {
 }
 
 syncFromHash();
+// Keep the sync link in the address, so Share › Add to Home Screen gives the new icon the same link.
+if (SY.url && !/[?&]sync=/.test(location.search)) history.replaceState(null, '', location.pathname + '?sync=' + encodeURIComponent(SY.url) + location.hash);
 render(); renderSync(); sync(); connectFromHash();
 setInterval(renderCharge, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (cur > today()) cur = today(); render(); sync(); } });
