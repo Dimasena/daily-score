@@ -495,10 +495,11 @@ function recovery(k) {
 const hrOK = d => d && d.hrd && d.hrd.cov >= 180;
 function strain(d) {
   // from heart rate when the watch logged enough of the day: minutes in each zone, weighted
-  if (hrOK(d)) return Math.round(21 * (1 - Math.exp(-d.hrd.trimp / 250)) * 10) / 10;
-  if (!d || (!has(d.kcal) && !has(d.ex) && !has(d.steps))) return null;
+  const hs = hrOK(d) ? Math.round(21 * (1 - Math.exp(-d.hrd.trimp / 250)) * 10) / 10 : null;
+  if (!d || (!has(d.kcal) && !has(d.ex) && !has(d.steps))) return hs;
   const load = (d.kcal||0) + (d.ex||0)*5 + (has(d.kcal) ? 0 : (d.steps||0)*0.04);
-  return Math.round(21 * (1 - Math.exp(-load/900)) * 10) / 10;
+  const as = Math.round(21 * (1 - Math.exp(-load/900)) * 10) / 10;
+  return hs === null ? as : Math.max(hs, as);
 }
 const target = r => r === null ? 10 : r >= 67 ? 14 : r >= 34 ? 10.5 : 7;
 function habitPts(d) { return HABITS.reduce((a,h)=>a + (d && d.habits && d.habits[h.id] ? h.p : 0), 0); }
