@@ -579,7 +579,7 @@ function renderSetup() {
   try { const li = JSON.parse(localStorage.getItem('dailyscore.lastImport')||'null'); $('lastImpCard').hidden = !li;
     if (li) { const segs = li.raw.replace(/\r/g,'').split(/\n?#([a-z]+)\n/), lines = [];
       for (let i = 1; i < segs.length; i += 2) { const v = segs[i+1].split('\n').map(x=>x.trim()).filter(Boolean);
-        lines.push(`${segs[i]} (${v.length}): ${v.slice(0,4).map(x => x.replace(/^2026-/,'').replace(/:\d\d([ +-]\d\d:\d\d)?$/,'')).join(' | ')}`); }
+        lines.push(`${segs[i]} (${v.length}): ${v.slice(0,4).map(x => /^\d{4}-/.test(x) ? x.replace(/^\d{4}-/,'').replace(/:\d\d([ +-]\d\d:\d\d)?$/,'') : x).join(' | ')}`); }
       $('lastImp').textContent = `${li.at}\nresult: ${JSON.stringify(li.out)} ${li.err}\n\n${lines.join('\n')}`; } } catch(e) {}
   $('sBed').value = S.set.bed; $('sLead').value = S.set.lead; $('sNeed').value = S.set.need; $('sSteps').value = S.set.steps;
   $('leadTxt').textContent = S.set.lead;
@@ -613,7 +613,10 @@ function parseRich(txt) {
     for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i].replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2')), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n, k: keyOf(new Date(t))}); } return r; };
   const val = x => num((x.match(/-?\d[\d\s\u00a0.,']*/)||[''])[0].trim());
   // Sleep stages come as a length; a bare number from the Shortcut is minutes
-  const sleepH = x => /[a-z:]/i.test(x) ? parseSleep(x) : val(x) / 60;
+  // Shortcuts writes a stage's length as m:ss (under an hour) or h:mm:ss
+  const sleepH = x => { let m = /^(\d+):(\d\d):(\d\d)$/.exec(x); if (m) return +m[1] + m[2]/60 + m[3]/3600;
+    if ((m = /^(\d+):(\d\d)$/.exec(x))) return (+m[1] + m[2]/60) / 60;
+    return /[a-z]/i.test(x) ? parseSleep(x) : val(x) / 60; };
   const byDay = (list, how) => { const g = {}; list.forEach(p => (g[p.k] = g[p.k] || []).push(p.n)); const o = {}; for (const k in g) o[k] = how(g[k]); return o; };
   const sum = a => a.reduce((x,y)=>x+y,0), avg = a => sum(a)/a.length;
   const r1 = n => Math.round(n*10)/10;
@@ -739,7 +742,7 @@ function importFromUrl(){ const q = urlData(); if (!q) return; let o = null, err
   else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
   t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
   history.replaceState(null,'',location.pathname + location.search); }
-importFromUrl(); addEventListener('hashchange', importFromUrl);
+importFromUrl(); addEventListener('hashchange', () => { if (urlData()) location.reload(); });
 
 /* sample week on first open, so the screens aren't empty */
 if (!Object.keys(S.days).length) {
