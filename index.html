@@ -135,6 +135,40 @@ h2 .sub{letter-spacing:0;text-transform:none;font-weight:500}
 nav{background:rgba(0,0,0,.92)}
 nav button[aria-current=page]{background:none;color:var(--ink)}
 nav button[aria-current=page] svg{color:var(--green)}
+
+/* ---- v3 look ---- */
+body{background:radial-gradient(120% 60% at 50% -10%,#10233a 0%,#05080c 55%,#000 100%) fixed}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.07);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.dial[aria-pressed=true]{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.dial .v{font-size:34px}
+.ax{fill:#7d8a96;font:500 10px Inter,system-ui,sans-serif}
+.gl{stroke:rgba(255,255,255,.06);stroke-width:1}
+.sb{fill:rgba(123,92,255,.18)}
+.nowl{stroke:#fff;stroke-width:1;stroke-dasharray:2 3;opacity:.6}
+.daychart,.hyp,.sched{width:100%;display:block;margin:4px 0 10px}
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
+.times div,.mini div{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:8px 10px}
+.times small,.mini small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.times b{font:700 26px/1.1 "Barlow Condensed",Inter,sans-serif}
+.mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.mini b{font:700 19px/1.2 "Barlow Condensed",Inter,sans-serif;white-space:nowrap}
+.stg{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px;margin:0 0 8px}
+.stg div{display:flex;align-items:baseline;gap:6px;font-size:14px;padding:4px 0}
+.stg span{flex:1;color:#c9d2d9}.stg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.stg b{font:700 18px "Barlow Condensed",Inter,sans-serif}.stg em{font-style:normal;color:var(--mute);font-size:12px;width:30px;text-align:right}
+.zones{margin:0 0 6px}
+.zones div{display:grid;grid-template-columns:1.3fr 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:13px}
+.zones small{display:block;color:var(--mute);font-size:11px}
+.zones i{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.zones u{display:block;height:100%;border-radius:99px}
+.zones b{font:700 16px "Barlow Condensed",Inter,sans-serif;min-width:52px;text-align:right}
+.events{list-style:none;margin:0;padding:0;position:relative}
+.events:before{content:"";position:absolute;left:61px;top:10px;bottom:10px;width:2px;background:rgba(255,255,255,.08)}
+.events li{display:flex;align-items:center;gap:10px;padding:7px 0}
+.events time{width:42px;flex:none;font:600 14px Inter;color:var(--mute);font-variant-numeric:tabular-nums}
+.events .ic{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;background:#141c24;font-size:13px;position:relative}
+.events b{display:block;font-weight:600;font-size:15px}.events small{color:var(--mute);font-size:13px}
+nav{background:rgba(5,8,12,.8)}
 @media (prefers-reduced-motion:no-preference){.dial circle.p{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}}
 @media (prefers-reduced-motion:no-preference){.ring circle.p{transition:stroke-dashoffset .8s ease}.bar i{transition:height .5s ease}}
 </style>
@@ -175,7 +209,12 @@ nav button[aria-current=page] svg{color:var(--green)}
     </div>
 
     <div class="card">
-      <h2>Coach</h2>
+      <h2>Your day</h2>
+      <div id="dayView"></div>
+    </div>
+
+    <div class="card">
+      <h2>Summary</h2>
       <p class="coach" id="coach"></p>
     </div>
 
@@ -200,6 +239,10 @@ nav button[aria-current=page] svg{color:var(--green)}
       <h2>Last 7 days</h2>
       <div class="bars" id="bars"></div>
       <div class="legend"><span><i style="background:var(--green)"></i>67+ great</span><span><i style="background:var(--yellow)"></i>34–66 okay</span><span><i style="background:var(--red)"></i>under 34 low</span></div>
+    </div>
+    <div class="card">
+      <h2>Sleep schedule</h2>
+      <div id="sched"></div>
     </div>
     <div class="card">
       <h2>Averages, 7 days</h2>
@@ -233,6 +276,7 @@ nav button[aria-current=page] svg{color:var(--green)}
         <label class="field"><span>Charge before bed (min)</span><input type="number" inputmode="numeric" id="sLead" min="15" max="240" step="5"></label>
         <label class="field"><span>Sleep need (hours)</span><input type="number" inputmode="decimal" id="sNeed" min="5" max="11" step="0.25"></label>
         <label class="field"><span>Daily steps goal</span><input type="number" inputmode="numeric" id="sSteps" min="1000" step="500"></label>
+        <label class="field"><span>Age (sets heart-rate zones)</span><input type="number" inputmode="numeric" id="sAge" min="10" max="90"></label>
       </div>
       <p class="note">The charge banner shows up <b id="leadTxt">60</b> minutes before bedtime, so your watch is full enough to track sleep.</p>
     </div>
@@ -419,8 +463,13 @@ function baseline(k, f) {
   return vals.length >= 3 ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
 }
 function sleepScore(d) {
-  if (!has(d.sleep)) return null;
-  return Math.round(clamp(d.sleep / S.set.need, 0, 1) * 100);
+  if (!d || !has(d.sleep)) return null;
+  const dur = clamp(d.sleep / S.set.need, 0, 1) * 100;
+  if (!d.stg) return Math.round(dur);
+  // like a wearable's sleep performance: hours vs need, plus how well you slept
+  const asleep = d.stg.core + d.stg.deep + d.stg.rem || 1, rest = (d.stg.deep + d.stg.rem) / asleep;
+  const eff = has(d.eff) ? clamp((d.eff - 70) / 20, 0, 1) * 100 : dur;
+  return Math.round(dur * .6 + eff * .15 + clamp(rest / .4, 0, 1) * 100 * .15 + clamp(100 - (d.wakeups||0) * 8, 0, 100) * .1);
 }
 function recovery(k) {
   const d = S.days[k]; if (!d) return null;
@@ -435,13 +484,18 @@ function recovery(k) {
     const s = b ? 50 - (d.rhr/b - 1) * 400 : clamp((80 - d.rhr) / 35 * 100, 0, 100);
     parts.push([clamp(s,0,100), .25]);
   }
+  if (has(d.rr)) { const b = baseline(k,'rr');
+    if (b) parts.push([clamp(70 - Math.abs(d.rr/b - 1) * 600, 0, 100), .1]); }
   const ss = sleepScore(d);
   if (ss !== null) parts.push([ss, .25]);
   if (!parts.length) return null;
   const w = parts.reduce((a,p)=>a+p[1],0);
   return Math.round(parts.reduce((a,p)=>a+p[0]*p[1],0) / w);
 }
+const hrOK = d => d && d.hrd && d.hrd.cov >= 180;
 function strain(d) {
+  // from heart rate when the watch logged enough of the day: minutes in each zone, weighted
+  if (hrOK(d)) return Math.round(21 * (1 - Math.exp(-d.hrd.trimp / 250)) * 10) / 10;
   if (!d || (!has(d.kcal) && !has(d.ex) && !has(d.steps))) return null;
   const load = (d.kcal||0) + (d.ex||0)*5 + (has(d.kcal) ? 0 : (d.steps||0)*0.04);
   return Math.round(21 * (1 - Math.exp(-load/900)) * 10) / 10;
@@ -469,6 +523,61 @@ function streak() {
 }
 
 /* ---------- render ---------- */
+const tm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const hm = m => { m = Math.round(m); return m >= 60 ? Math.floor(m/60) + 'h ' + pad(m%60) + 'm' : m + 'm'; };
+const STG = [['Awake','#ff8a65'],['REM','#7fd3ff'],['Core','#4f8cff'],['Deep','#7b5cff']];
+function hypno(d) {
+  if (!d.seg || !d.seg.length) return '';
+  const tot = d.seg.reduce((a, x) => Math.max(a, x[0] + x[1]), 1), W = 320, H = 92, row = H / 4;
+  const bars = d.seg.map(([s, l, g]) => `<rect x="${(s/tot*W).toFixed(1)}" y="${(g*row+3).toFixed(1)}" width="${Math.max(.8, l/tot*W).toFixed(1)}" height="${(row-6).toFixed(1)}" rx="2" fill="${STG[g][1]}"/>`).join('');
+  const grid = STG.map((x, g) => `<text x="${W+6}" y="${g*row+row/2+4}" class="ax">${x[0]}</text>`).join('');
+  return `<svg class="hyp" viewBox="0 0 ${W+44} ${H+18}" role="img" aria-label="Sleep stages through the night">${bars}${grid}<text x="0" y="${H+15}" class="ax">${tm(d.bedT)}</text><text x="${W}" y="${H+15}" class="ax" text-anchor="end">${tm(d.wakeT)}</text></svg>`;
+}
+function stageRows(d) {
+  if (!d.stg) return '';
+  const tot = d.stg.awake + d.stg.rem + d.stg.core + d.stg.deep || 1;
+  return `<div class="stg">${[['awake',0],['rem',1],['core',2],['deep',3]].map(([f,g]) => `<div><span><i style="background:${STG[g][1]}"></i>${STG[g][0]}</span><b>${hm(d.stg[f])}</b><em>${Math.round(d.stg[f]/tot*100)}%</em></div>`).join('')}</div>`;
+}
+function zoneRows(d) {
+  if (!d.hrd) return '';
+  const mx = maxHR(), names = ['Zone 1 · easy','Zone 2 · fat burn','Zone 3 · aerobic','Zone 4 · threshold','Zone 5 · max'], cols = ['#5fb4ff','#3ddc97','#ffd60a','#ff9f0a','#ff3b4e'];
+  const top = Math.max(...d.hrd.z, 1);
+  return `<div class="zones">${d.hrd.z.map((m, i) => `<div><span>${names[i]}<small>${Math.round(mx*(.5+i*.1))}+ bpm</small></span><i><u style="width:${m/top*100}%;background:${cols[i]}"></u></i><b>${hm(m)}</b></div>`).join('')}</div>`;
+}
+/* the day, hour by hour: heart rate, sleep, and what happened when */
+function dayChart(k) {
+  const d = S.days[k] || {}, nx = S.days[addDays(k,1)] || {}, W = 340, H = 120, t0 = fromKey(k).getTime(), DAY = 864e5;
+  const X = t => clamp((t - t0) / DAY, 0, 1) * W;
+  const bands = [];
+  if (has(d.wakeT)) bands.push([Math.max(d.bedT, t0), d.wakeT]);
+  if (has(nx.bedT) && nx.bedT < t0 + DAY) bands.push([nx.bedT, Math.min(nx.wakeT, t0 + DAY)]);
+  const b = d.hrd ? d.hrd.b : [], vals = b.filter(x => x !== null);
+  const lo = Math.min(45, ...vals) - 5, hi = Math.max(150, ...vals) + 5, Y = v => H - 8 - (v - lo) / (hi - lo) * (H - 20);
+  let path = '', pen = false;
+  b.forEach((v, i) => { if (v === null) { pen = false; return; } const x = (i + .5) / 144 * W; path += (pen ? 'L' : 'M') + x.toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; });
+  const now = k === today() ? X(Date.now()) : null;
+  const sv = `<svg class="daychart" viewBox="0 0 ${W} ${H+16}" role="img" aria-label="Heart rate and sleep through the day">
+    <defs><linearGradient id="hrg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient></defs>
+    ${[6,12,18].map(h => `<line x1="${h/24*W}" x2="${h/24*W}" y1="0" y2="${H}" class="gl"/>`).join('')}
+    ${bands.map(([a, z]) => `<rect x="${X(a)}" y="0" width="${Math.max(1, X(z) - X(a))}" height="${H}" rx="6" class="sb"/>`).join('')}
+    ${path ? `<path d="${path}" fill="none" stroke="url(#hrg)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>` : `<text x="${W/2}" y="${H/2}" class="ax" text-anchor="middle">No heart-rate data for this day yet</text>`}
+    ${now !== null ? `<line x1="${now}" x2="${now}" y1="0" y2="${H}" class="nowl"/>` : ''}
+    ${['00','06','12','18','24'].map((h, i) => `<text x="${i/4*W}" y="${H+13}" class="ax" text-anchor="${i===0?'start':i===4?'end':'middle'}">${h}</text>`).join('')}
+  </svg>`;
+  // events
+  const ev = [];
+  if (has(d.wakeT)) { if (d.bedT >= t0 - 6*36e5) ev.push([d.bedT, '🌙', 'Fell asleep', `${hm(d.sleep*60)} asleep`]);
+    ev.push([d.wakeT, '☀️', 'Woke up', d.wakeups ? `${d.wakeups} wake-up${d.wakeups>1?'s':''} in the night` : 'Slept straight through']); }
+  if (d.hrd) { let best = -1, bi = 0; for (let i = 0; i < 138; i++) { const w = b.slice(i, i+6).filter(x => x !== null); if (w.length >= 3) { const a = w.reduce((x,y)=>x+y,0)/w.length; if (a > best) { best = a; bi = i; } } }
+    if (best > 0) ev.push([t0 + bi*6e5, '🔥', 'Most active hour', `${tm(t0+bi*6e5)}–${tm(t0+(bi+6)*6e5)}, avg ${Math.round(best)} bpm`]);
+    const pk = b.indexOf(Math.max(...vals)); if (pk >= 0) ev.push([t0 + pk*6e5 + 1, '❤️', `Peak ${d.hrd.max} bpm`, `around ${tm(t0+pk*6e5)}`]); }
+  if (has(nx.bedT) && nx.bedT < t0 + DAY) ev.push([nx.bedT, '🌙', 'Went to sleep', '']);
+  ev.sort((a, z) => a[0] - z[0]);
+  const list = ev.length ? `<ol class="events">${ev.map(([t, ic, a, z]) => `<li><time>${tm(t)}</time><span class="ic">${ic}</span><span><b>${a}</b>${z ? `<small>${z}</small>` : ''}</span></li>`).join('')}</ol>` : '<p class="note">Run the DailyScore shortcut to fill in your day.</p>';
+  const tiles = `<div class="mini">${[['Steps', has(d.steps) ? Math.round(d.steps).toLocaleString() : '–'], ['Active', has(d.kcal) ? Math.round(d.kcal) + ' kcal' : '–'], ['Exercise', has(d.ex) ? Math.round(d.ex) + ' min' : '–'], ['HR range', d.hrd ? d.hrd.min + '–' + d.hrd.max : '–']].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div>`;
+  return sv + tiles + list;
+}
+
 let sel = 'recovery';
 function dial(id, label, val, max, color, text, unit) {
   const r = 43, c = 2*Math.PI*r, f = val === null ? 0 : clamp(val/max,0,1);
@@ -515,6 +624,7 @@ function renderToday() {
     dial('strain', 'Strain', st, 21, 'var(--blue)', st === null ? '–' : st.toFixed(1), '');
   $('detail').innerHTML = detailHTML(sel, d, r, st, ss);
   $('coach').innerHTML = coachText(cur);
+  $('dayView').innerHTML = dayChart(cur);
   metricTiles(d, $('metrics'));
   $('habits').innerHTML = HABITS.map(h => `<li><label><input type="checkbox" data-h="${h.id}" ${d.habits[h.id]?'checked':''}><span>${h.t}</span><span class="pts">+${h.p}</span></label></li>`).join('');
   $('habitPts').textContent = habitPts(d) + ' / ' + HMAX + ' pts';
@@ -533,21 +643,39 @@ const plain = (v, unit, dp) => has(v) ? `<b>${dp ? v.toFixed(dp) : Math.round(v)
 function detailHTML(kind, d, r, st, ss) {
   if (kind === 'sleep') {
     const p = ss === null ? 'No sleep recorded. Wear the watch to bed with at least 30% battery to get a sleep score.' : ss >= 85 ? 'You met your sleep need. That sets you up for a strong recovery.' : `You slept ${d.sleep.toFixed(1)} h of the ${S.set.need} h you need. Lights out at ${S.set.bed} tonight to catch up.`;
+    const timing = has(d.wakeT) ? `<div class="times"><div><small>Fell asleep</small><b>${tm(d.bedT)}</b></div><div><small>Woke up</small><b>${tm(d.wakeT)}</b></div><div><small>Asleep</small><b>${hm(d.sleep*60)}</b></div></div>` : '';
     return `<div class="head"><h2 style="margin:0">Sleep performance</h2><span class="num" style="color:var(--sleep)">${ss ?? '–'}${ss===null?'':'%'}</span></div><p>${p}</p>
-      ${statRow('Hours of sleep', plain(d.sleep, 'h', 1))}${statRow('Sleep need', `<b>${S.set.need}<em class="sub">h</em></b>`)}${statRow('Bedtime target', `<b>${S.set.bed}</b>`)}`;
+      ${timing}${hypno(d)}${stageRows(d)}
+      ${has(d.eff) ? statRow('Sleep efficiency', `<b>${d.eff}<em class="sub">%</em></b>`) : ''}${has(d.wakeups) ? statRow('Wake-ups', `<b>${d.wakeups}</b>`) : ''}
+      ${has(d.rr) ? statRow('Respiratory rate', vsBase(cur,'rr',d.rr,'/min',true)) : ''}${has(d.hrvN) ? statRow('HRV while asleep', plain(d.hrvN,'ms')) : ''}
+      ${statRow('Sleep need', `<b>${S.set.need}<em class="sub">h</em></b>`)}`;
   }
   if (kind === 'strain') {
     const t = target(r), p = st === null ? 'No activity data yet. Import from Health to see your strain.' : Math.abs(t - st) <= 1.5 ? 'You hit your optimal strain for today.' : st < t ? `About ${(t - st).toFixed(1)} under today's target. A brisk walk or workout closes it.` : 'You went past your target. Prioritise sleep tonight.';
     return `<div class="head"><h2 style="margin:0">Day strain</h2><span class="num" style="color:var(--blue)">${st === null ? '–' : st.toFixed(1)}</span></div><p>${p}</p>
       <div class="track" aria-hidden="true"><i style="width:${(st ?? 0)/21*100}%"></i><u style="left:calc(${t/21*100}% - 1px)"></u></div>
-      ${statRow('Optimal strain', `<b>${t}</b>`)}${statRow('Active energy', plain(d.kcal, 'kcal'))}${statRow('Exercise', plain(d.ex, 'min'))}${statRow('Steps', plain(d.steps, ''))}`;
+      ${zoneRows(d)}${statRow('Optimal strain', `<b>${t}</b>`)}${hrOK(d) ? statRow('Based on', '<span class="sub">heart rate, ' + hm(d.hrd.cov) + ' tracked</span>') : ''}${statRow('Active energy', plain(d.kcal, 'kcal'))}${statRow('Exercise', plain(d.ex, 'min'))}${statRow('Steps', plain(d.steps, ''))}`;
   }
   const p = r === null ? 'Add HRV, resting heart rate or sleep to get your recovery.' : r >= 67 ? 'Green. Your body is ready for a hard day.' : r >= 34 ? 'Yellow. Maintain: train normally but don’t overreach.' : 'Red. Take it easy and focus on rest today.';
   return `<div class="head"><h2 style="margin:0">Recovery</h2><span class="num" style="color:${col(r)}">${r ?? '–'}${r===null?'':'%'}</span></div><p>${p}</p>
-    ${statRow('HRV', vsBase(cur,'hrv',d.hrv,'ms'))}${statRow('Resting HR', vsBase(cur,'rhr',d.rhr,'bpm',true))}${statRow('Sleep performance', ss === null ? '<b style="color:#4b5a67">–</b>' : `<b>${ss}<em class="sub">%</em></b>`)}`;
+    ${statRow('HRV', vsBase(cur,'hrv',d.hrv,'ms'))}${statRow('Resting HR', vsBase(cur,'rhr',d.rhr,'bpm',true))}${has(d.rr) ? statRow('Respiratory rate', vsBase(cur,'rr',d.rr,'/min',true)) : ''}${statRow('Sleep performance', ss === null ? '<b style="color:#4b5a67">–</b>' : `<b>${ss}<em class="sub">%</em></b>`)}`;
+}
+function schedule(keys) {
+  // each night as a bar from bedtime to wake time, on a 20:00 → 12:00 axis
+  const W = 300, rowH = 22, A = 20*60, SPAN = 16*60, pos = t => { const d = new Date(t); let m = d.getHours()*60 + d.getMinutes() - A; if (m < 0) m += 1440; return clamp(m / SPAN, 0, 1) * W; };
+  const rows = keys.map((k, i) => { const d = S.days[k] || {}, y = i*rowH;
+    const lab = `<text x="0" y="${y+15}" class="ax">${fromKey(k).toLocaleDateString(undefined,{weekday:'short'})}</text>`;
+    if (!has(d.wakeT)) return lab;
+    const x1 = pos(d.bedT), x2 = pos(d.wakeT);
+    return lab + `<rect x="${40+x1}" y="${y+4}" width="${Math.max(2,x2-x1)}" height="${rowH-8}" rx="7" fill="url(#slg)"/><text x="${40+x2+5}" y="${y+15}" class="ax">${hm(d.sleep*60)}</text>`; }).join('');
+  const ticks = ['20','00','04','08','12'].map((h, i) => `<text x="${40+i/4*W}" y="${keys.length*rowH+12}" class="ax" text-anchor="middle">${h}</text><line x1="${40+i/4*W}" x2="${40+i/4*W}" y1="0" y2="${keys.length*rowH}" class="gl"/>`).join('');
+  const beds = keys.map(k => S.days[k]).filter(d => d && has(d.bedT)), avgT = f => { const m = beds.map(d => { const x = new Date(d[f]); let v = x.getHours()*60 + x.getMinutes(); if (v < 720) v += 1440; return v; }); const a = Math.round(m.reduce((x,y)=>x+y,0)/m.length) % 1440; return pad(Math.floor(a/60)) + ':' + pad(a%60); };
+  return `<svg class="sched" viewBox="0 0 ${W+90} ${keys.length*rowH+16}" role="img" aria-label="Bedtime and wake time, last 7 nights"><defs><linearGradient id="slg"><stop offset="0" stop-color="#7b5cff"/><stop offset="1" stop-color="#4f8cff"/></linearGradient></defs>${ticks}${rows}</svg>` +
+    (beds.length ? `<div class="mini" style="grid-template-columns:repeat(2,1fr)"><div><small>Usual bedtime</small><b>${avgT('bedT')}</b></div><div><small>Usual wake time</small><b>${avgT('wakeT')}</b></div></div>` : '<p class="note">Bedtimes show up here after the next import.</p>');
 }
 function renderTrends() {
   const keys = []; for (let i=6;i>=0;i--) keys.push(addDays(today(),-i));
+  $('sched').innerHTML = schedule(keys);
   $('bars').innerHTML = keys.map(k => { const s = dayScore(k); return `<div class="bar"><b>${s ?? ''}</b><i style="height:${s ?? 0}%;background:${col(s)}"></i><span>${fromKey(k).toLocaleDateString(undefined,{weekday:'narrow'})}</span></div>`; }).join('');
   const avg = f => { const v = keys.map(f).filter(x => x !== null && isFinite(x)); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
   const g = (f) => k => { const d = S.days[k]; return d && has(d[f]) ? d[f] : null; };
@@ -581,7 +709,7 @@ function renderSetup() {
       for (let i = 1; i < segs.length; i += 2) { const v = segs[i+1].split('\n').map(x=>x.trim()).filter(Boolean);
         lines.push(`${segs[i]} (${v.length}): ${v.slice(0,4).map(x => /^\d{4}-/.test(x) ? x.replace(/^\d{4}-/,'').replace(/:\d\d([ +-]\d\d:\d\d)?$/,'') : x).join(' | ')}`); }
       $('lastImp').textContent = `${li.at}\nresult: ${JSON.stringify(li.out)} ${li.err}\n\n${lines.join('\n')}`; } } catch(e) {}
-  $('sBed').value = S.set.bed; $('sLead').value = S.set.lead; $('sNeed').value = S.set.need; $('sSteps').value = S.set.steps;
+  $('sBed').value = S.set.bed; $('sLead').value = S.set.lead; $('sNeed').value = S.set.need; $('sSteps').value = S.set.steps; $('sAge').value = S.set.age || '';
   $('leadTxt').textContent = S.set.lead;
   $('chargeAt').textContent = chargeTime();
   $('notifTxt').textContent = `Charge your Apple Watch now 🔋 Bed at ${S.set.bed} — a full watch means a sleep score tomorrow.`;
@@ -603,39 +731,76 @@ function parseSleep(v) {
   if (!hit) { const n = num((v.match(/\d[\d\s.,]*/)||[''])[0]); if (!isFinite(n)) return NaN; t = n > 1440 ? n/3600 : n > 24 ? n/60 : n; }
   return Math.round(t*100)/100;
 }
+const STAGE = x => /deep/i.test(x) ? 3 : /rem/i.test(x) ? 1 : /awake/i.test(x) ? 0 : 2; // 0 awake 1 REM 2 core 3 deep
+const maxHR = () => Math.round(208 - 0.7 * (S.set.age || 30));
 function parseRich(txt) {
   const segs = txt.replace(/\r/g,'').split(/\n?#([a-z]+)\n/);
   if (segs.length < 3) return null;
   const out = parseImport(segs[0]) || {}, sec = {};
   for (let i = 1; i < segs.length; i += 2) sec[segs[i]] = segs[i+1].split('\n').map(x => x.trim()).filter(Boolean);
-  const todayK = keyOf(new Date()), yestK = addDays(todayK, -1);
+  const todayK = keyOf(new Date()), yestK = addDays(todayK, -1), MIN = 60e3;
+  const T = x => Date.parse(String(x).replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2'));
   const pairs = (vk, dk, f) => { const v = sec[vk]||[], d = sec[dk]||[], r = [];
-    for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i].replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2')), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n, k: keyOf(new Date(t))}); } return r; };
-  const val = x => num((x.match(/-?\d[\d\s\u00a0.,']*/)||[''])[0].trim());
-  // Sleep stages come as a length; a bare number from the Shortcut is minutes
-  // Shortcuts writes a stage's length as m:ss (under an hour) or h:mm:ss
-  const sleepH = x => { let m = /^(\d+):(\d\d):(\d\d)$/.exec(x); if (m) return +m[1] + m[2]/60 + m[3]/3600;
+    for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = T(d[i]), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n, k: keyOf(new Date(t))}); } return r; };
+  const val = x => num((x.match(/-?\d[\d\s .,']*/)||[''])[0].trim());
+  // Shortcuts writes a sleep stage's length as m:ss (under an hour) or h:mm:ss
+  const durH = x => { let m = /^(\d+):(\d\d):(\d\d)$/.exec(x); if (m) return +m[1] + m[2]/60 + m[3]/3600;
     if ((m = /^(\d+):(\d\d)$/.exec(x))) return (+m[1] + m[2]/60) / 60;
     return /[a-z]/i.test(x) ? parseSleep(x) : val(x) / 60; };
   const byDay = (list, how) => { const g = {}; list.forEach(p => (g[p.k] = g[p.k] || []).push(p.n)); const o = {}; for (const k in g) o[k] = how(g[k]); return o; };
-  const sum = a => a.reduce((x,y)=>x+y,0), avg = a => sum(a)/a.length;
-  const r1 = n => Math.round(n*10)/10;
-  const days = {}, put = (k, f, v) => { if (!isFinite(v)) return; (days[k] = days[k] || {})[f] = v; };
-  // Daily totals. Steps: the Shortcut sends Watch steps and other steps (iPhone) apart; adding them
-  // counts the same walk twice, so take the larger one, close to how Health merges sources.
+  const sum = a => a.reduce((x,y)=>x+y,0), avg = a => sum(a)/a.length, r1 = n => Math.round(n*10)/10;
+  const days = {}, put = (k, f, v) => { if (v === undefined || (typeof v === 'number' && !isFinite(v))) return; (days[k] = days[k] || {})[f] = v; };
+
+  // Daily totals. Steps: Watch and iPhone come apart; adding them counts a walk twice, so take the larger.
   for (const k of ['ex','kcal']) { const g = byDay(pairs(k, k+'d', val), sum); for (const d in g) put(d, k, Math.round(g[d])); }
   { const w = byDay(pairs('steps','stepsd',val), sum), ph = byDay(pairs('stepsp','stepspd',val), sum);
     for (const d of new Set([...Object.keys(w), ...Object.keys(ph)])) put(d, 'steps', Math.round(Math.max(w[d]||0, ph[d]||0))); }
-  // HRV: daily average, like the Health app
-  const hrvDay = byDay(pairs('hrv','hrvd',val), avg); for (const d in hrvDay) put(d, 'hrv', r1(hrvDay[d]));
-  // Resting HR: one value a day
+  const hrvs = pairs('hrv','hrvd',val), rrs = pairs('rr','rrd',val);
+  const hrvDay = byDay(hrvs, avg); for (const d in hrvDay) put(d, 'hrv', r1(hrvDay[d]));
   const rhrDay = byDay(pairs('rhr','rhrd',val), a => a[0]); for (const d in rhrDay) put(d, 'rhr', Math.round(rhrDay[d]));
-  // Sleep: total asleep time, counted on the day you woke up
-  const slpDay = byDay(pairs('slp','slpd',sleepH), sum); for (const d in slpDay) put(d, 'sleep', Math.round(slpDay[d]*100)/100);
+
+  // Sleep: rebuild every stage from its length and end time, join them into nights, keep the main
+  // night per wake-up day (like Health), and work out bedtime, wake time, stages and wake-ups.
+  { const v = sec.slp||[], e = sec.slpd||[], st = sec.slv||[], list = [];
+    for (let i = 0; i < Math.min(v.length, e.length); i++) { const end = T(e[i]), h = durH(v[i]);
+      if (isFinite(end) && isFinite(h) && h > 0) list.push({s: end - h*3600e3, e: end, g: st.length ? STAGE(st[i]) : 2}); }
+    list.sort((a,b) => a.s - b.s);
+    const nights = []; for (const x of list) { const n = nights[nights.length-1];
+      if (n && x.s - n.e < 90*MIN) { n.items.push(x); n.e = Math.max(n.e, x.e); } else nights.push({s: x.s, e: x.e, items: [x]}); }
+    const best = {};
+    for (const n of nights) { const sl = n.items.filter(x => x.g); if (!sl.length) continue;
+      const bed = Math.min(...sl.map(x => x.s)), wake = Math.max(...sl.map(x => x.e)), k = keyOf(new Date(wake));
+      const stg = {awake:0, rem:0, core:0, deep:0}, names = ['awake','rem','core','deep']; let wakeups = 0, asleep = 0;
+      for (const x of n.items) { if (x.e <= bed || x.s >= wake) continue; const m = (Math.min(x.e, wake) - Math.max(x.s, bed)) / MIN;
+        stg[names[x.g]] += m; if (x.g) asleep += m; else if (m >= 1) wakeups++; }
+      if (best[k] && best[k].asleep >= asleep) continue;
+      const seg = n.items.filter(x => x.e > bed && x.s < wake).map(x => [Math.round((Math.max(x.s,bed)-bed)/MIN), Math.max(1, Math.round((Math.min(x.e,wake)-Math.max(x.s,bed))/MIN)), x.g]);
+      best[k] = {asleep, bed, wake, stg, wakeups, seg}; }
+    for (const k in best) { const b = best[k], inWin = p => p.t >= b.bed - 30*MIN && p.t <= b.wake + 30*MIN;
+      for (const f in b.stg) b.stg[f] = Math.round(b.stg[f]);
+      put(k, 'sleep', Math.round(b.asleep/60*100)/100); put(k, 'bedT', b.bed); put(k, 'wakeT', b.wake);
+      put(k, 'stg', b.stg); put(k, 'wakeups', b.wakeups); put(k, 'seg', b.seg);
+      put(k, 'eff', Math.round(b.asleep / ((b.wake - b.bed)/MIN) * 100));
+      const hn = hrvs.filter(inWin), rn = rrs.filter(inWin);
+      if (hn.length) put(k, 'hrvN', r1(avg(hn.map(p => p.n))));
+      if (rn.length) put(k, 'rr', r1(avg(rn.map(p => p.n)))); } }
+
+  // Heart rate: 10-minute averages for the day chart, and time in heart-rate zones for strain
+  { const hr = pairs('hr','hrd',val).filter(p => p.n > 25 && p.n < 230).sort((a,b) => a.t - b.t), mx = maxHR(), g = {};
+    hr.forEach((p, i) => { const d = g[p.k] || (g[p.k] = {b: new Array(144).fill(null), c: new Array(144).fill(0), z:[0,0,0,0,0], trimp:0, max:0, min:999, cov:0, first:p.t, last:p.t});
+      const nx = hr[i+1], dt = nx && nx.k === p.k ? Math.min(nx.t - p.t, 10*MIN) / MIN : 1, pct = p.n / mx;
+      const z = pct >= .9 ? 4 : pct >= .8 ? 3 : pct >= .7 ? 2 : pct >= .6 ? 1 : pct >= .5 ? 0 : -1;
+      if (z >= 0) { d.z[z] += dt; d.trimp += dt * [0.5,1.5,3,5,8][z]; }
+      const dt0 = new Date(p.t), slot = Math.floor((dt0.getHours()*60 + dt0.getMinutes()) / 10);
+      d.b[slot] = (d.b[slot] || 0) + p.n; d.c[slot]++;
+      d.max = Math.max(d.max, p.n); d.min = Math.min(d.min, p.n); d.last = p.t; d.cov += dt; });
+    for (const k in g) { const d = g[k];
+      put(k, 'hrd', {b: d.b.map((x,i) => x === null ? null : Math.round(x / d.c[i])), z: d.z.map(Math.round), trimp: Math.round(d.trimp), max: d.max, min: d.min, cov: Math.round(d.cov), from: d.first, to: d.last}); } }
+
   // Today: the watch has no HRV or resting HR yet in the morning, so fall back to yesterday's, as Health does
   const t = days[todayK] || {};
-  for (const f of ['kcal','ex','steps','sleep']) if (has(t[f])) out[f] = t[f];
-  for (const f of ['hrv','rhr']) { const v = has(t[f]) ? t[f] : (days[yestK] || {})[f]; if (has(v)) out[f] = v; }
+  for (const f in t) out[f] = t[f];
+  for (const f of ['hrv','rhr']) if (!has(out[f])) { const v = (days[yestK] || {})[f]; if (has(v)) out[f] = v; }
   const hist = {};
   for (const k in days) if (k !== todayK && k >= addDays(todayK, -14)) { const d = days[k];
     for (const f of ['ex','kcal','steps']) if (d[f] === 0) delete d[f];
@@ -657,7 +822,8 @@ function parseImport(txt) {
   return any ? out : null;
 }
 function clearDemo(push = true) { if (!S.demo) return; for (const k in S.days) if (S.days[k].demo) delete S.days[k]; delete S.demo; save(push); }
-function applyData(k, o) { clearDemo(); const d = day(k); for (const f in o) d[f] = o[f]; save(); render(); }
+function mergeDay(d, o) { for (const f in o) { if (f === 'hrd' && d.hrd && (d.hrd.cov||0) > (o.hrd.cov||0)) continue; d[f] = o[f]; } }
+function applyData(k, o) { clearDemo(); mergeDay(day(k), o); save(); render(); }
 
 /* ---------- events ---------- */
 const views = ['today','trends','setup'];
@@ -695,7 +861,7 @@ $('editForm').addEventListener('submit', e => {
 
 const setNum = (id, f, min, max) => $(id).addEventListener('change', () => { const v = parseFloat($(id).value); if (isFinite(v)) { S.set[f] = clamp(v,min,max); save(); render(); } });
 $('sBed').addEventListener('change', () => { if ($('sBed').value) { S.set.bed = $('sBed').value; save(); render(); } });
-setNum('sLead','lead',15,240); setNum('sNeed','need',5,11); setNum('sSteps','steps',1000,50000);
+setNum('sLead','lead',15,240); setNum('sNeed','need',5,11); setNum('sSteps','steps',1000,50000); setNum('sAge','age',10,90);
 
 async function copy(text, btn) {
   try { await navigator.clipboard.writeText(text); const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1500); return true; }
@@ -737,7 +903,7 @@ function importFromUrl(){ const q = urlData(); if (!q) return; let o = null, err
   try { o = parseImport(q); } catch(e) { err = String(e); }
   try { localStorage.setItem('dailyscore.lastImport', JSON.stringify({at: new Date().toISOString(), raw: q, out: o, err})); } catch(e) {}
   const t = $('toast');
-  if (o) { if (o.history) { clearDemo(); for (const k in o.history) { const d = day(k); Object.assign(d, o.history[k]); } }
+  if (o) { if (o.history) { clearDemo(); for (const k in o.history) mergeDay(day(k), o.history[k]); }
     applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data'); }
   else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
   t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
