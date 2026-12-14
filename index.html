@@ -608,31 +608,35 @@ function parseRich(txt) {
   if (segs.length < 3) return null;
   const out = parseImport(segs[0]) || {}, sec = {};
   for (let i = 1; i < segs.length; i += 2) sec[segs[i]] = segs[i+1].split('\n').map(x => x.trim()).filter(Boolean);
-  const now = Date.now(), H = 3600e3, mid = new Date(); mid.setHours(0,0,0,0);
+  const todayK = keyOf(new Date()), yestK = addDays(todayK, -1);
   const pairs = (vk, dk, f) => { const v = sec[vk]||[], d = sec[dk]||[], r = [];
-    for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i].replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2')), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n}); } return r; };
+    for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = Date.parse(d[i].replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2')), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n, k: keyOf(new Date(t))}); } return r; };
   const val = x => num((x.match(/-?\d[\d\s\u00a0.,']*/)||[''])[0].trim());
-  // HRV: average of today's readings, like the Health app; before the first reading of the day, use the last 24 h
-  const hrvAll = pairs('hrv','hrvd',val), hrvToday = hrvAll.filter(p => p.t >= mid.getTime());
-  const hrv = hrvToday.length ? hrvToday : hrvAll.filter(p => now - p.t <= 24*H);
-  if (hrv.length) out.hrv = Math.round(hrv.reduce((a,p)=>a+p.n,0)/hrv.length*10)/10;
-  const rhr = pairs('rhr','rhrd',val).filter(p => now - p.t <= 36*H).sort((a,b)=>b.t-a.t);
-  if (rhr.length) out.rhr = rhr[0].n;
-  const slp = pairs('slp','slpd',parseSleep).filter(p => now - p.t <= 20*H);
-  if (slp.length) out.sleep = Math.round(slp.reduce((a,p)=>a+p.n,0)*100)/100;
-  for (const k of ['ex','kcal','steps']) if (sec[k] || sec[k+'d'])
-    out[k] = Math.round(pairs(k, k+'d', val).filter(p => p.t >= mid.getTime() - 60e3).reduce((a,p)=>a+p.n,0));
-  // Earlier days: daily totals, average HRV, lowest resting HR, sleep by wake-up day
-  const hist = {}, put = (t, f, n, how) => { const k = keyOf(new Date(t)); if (k === keyOf(new Date())) return;
-    const d = hist[k] || (hist[k] = {}), a = d['_'+f] || (d['_'+f] = []); a.push(n); d[f] = how(a); };
-  const sum = a => Math.round(a.reduce((x,y)=>x+y,0)*100)/100, avg = a => Math.round(sum(a)/a.length*10)/10;
-  for (const k of ['ex','kcal','steps']) pairs(k, k+'d', val).forEach(p => put(p.t, k, p.n, a => Math.round(sum(a))));
-  pairs('hrv','hrvd',val).forEach(p => put(p.t, 'hrv', p.n, avg));
-  pairs('rhr','rhrd',val).forEach(p => put(p.t, 'rhr', p.n, a => Math.min(...a)));
-  pairs('slp','slpd',parseSleep).forEach(p => put(p.t, 'sleep', p.n, sum));
-  for (const k in hist) { for (const f in hist[k]) if (f[0] === '_') delete hist[k][f];
-    for (const f of ['ex','kcal','steps']) if (hist[k][f] === 0) delete hist[k][f];
-    if (!Object.keys(hist[k]).length) delete hist[k]; }
+  // Sleep stages come as a length; a bare number from the Shortcut is minutes
+  const sleepH = x => /[a-z:]/i.test(x) ? parseSleep(x) : val(x) / 60;
+  const byDay = (list, how) => { const g = {}; list.forEach(p => (g[p.k] = g[p.k] || []).push(p.n)); const o = {}; for (const k in g) o[k] = how(g[k]); return o; };
+  const sum = a => a.reduce((x,y)=>x+y,0), avg = a => sum(a)/a.length;
+  const r1 = n => Math.round(n*10)/10;
+  const days = {}, put = (k, f, v) => { if (!isFinite(v)) return; (days[k] = days[k] || {})[f] = v; };
+  // Daily totals. Steps: the Shortcut sends Watch steps and other steps (iPhone) apart; adding them
+  // counts the same walk twice, so take the larger one, close to how Health merges sources.
+  for (const k of ['ex','kcal']) { const g = byDay(pairs(k, k+'d', val), sum); for (const d in g) put(d, k, Math.round(g[d])); }
+  { const w = byDay(pairs('steps','stepsd',val), sum), ph = byDay(pairs('stepsp','stepspd',val), sum);
+    for (const d of new Set([...Object.keys(w), ...Object.keys(ph)])) put(d, 'steps', Math.round(Math.max(w[d]||0, ph[d]||0))); }
+  // HRV: daily average, like the Health app
+  const hrvDay = byDay(pairs('hrv','hrvd',val), avg); for (const d in hrvDay) put(d, 'hrv', r1(hrvDay[d]));
+  // Resting HR: one value a day
+  const rhrDay = byDay(pairs('rhr','rhrd',val), a => a[0]); for (const d in rhrDay) put(d, 'rhr', Math.round(rhrDay[d]));
+  // Sleep: total asleep time, counted on the day you woke up
+  const slpDay = byDay(pairs('slp','slpd',sleepH), sum); for (const d in slpDay) put(d, 'sleep', Math.round(slpDay[d]*100)/100);
+  // Today: the watch has no HRV or resting HR yet in the morning, so fall back to yesterday's, as Health does
+  const t = days[todayK] || {};
+  for (const f of ['kcal','ex','steps','sleep']) if (has(t[f])) out[f] = t[f];
+  for (const f of ['hrv','rhr']) { const v = has(t[f]) ? t[f] : (days[yestK] || {})[f]; if (has(v)) out[f] = v; }
+  const hist = {};
+  for (const k in days) if (k !== todayK && k >= addDays(todayK, -14)) { const d = days[k];
+    for (const f of ['ex','kcal','steps']) if (d[f] === 0) delete d[f];
+    if (Object.keys(d).length) hist[k] = d; }
   if (!Object.keys(out).length && !Object.keys(hist).length) return null;
   Object.defineProperty(out, 'history', {value: hist, enumerable: false});
   return out;
