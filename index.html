@@ -78,11 +78,14 @@ button{cursor:pointer;border:0;background:none}
 .tbl th,.tbl td{padding:8px 4px;text-align:right;border-top:1px solid var(--line)}
 .tbl th:first-child,.tbl td:first-child{text-align:left}
 .tbl th{color:var(--mute);font-weight:500;border-top:0}
-.field{display:grid;gap:4px;margin:0 0 12px}
+.field{display:grid;grid-template-rows:auto 1fr;gap:4px;margin:0 0 12px;min-width:0}
+.field span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .field span{font-size:14px;color:var(--mute)}
-.field input,.field select,textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0b1218;padding:10px 12px;font-size:16px}
+.field input,.field select,textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;display:block;height:46px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0b1218;padding:10px 12px;font-size:16px}
 textarea{min-height:110px;resize:vertical;font:15px/1.4 ui-monospace,Menlo,monospace}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;align-items:end}
+.field input[type=time]{-webkit-appearance:none;appearance:none;text-align:left;line-height:24px}
+.field input[type=time]::-webkit-date-and-time-value{text-align:left}
 ol.steps{padding-left:20px;margin:6px 0 0}
 ol.steps li{margin:0 0 8px}
 code{background:#0b1218;border:1px solid var(--line);padding:1px 5px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
@@ -273,10 +276,10 @@ nav{background:rgba(5,8,12,.8)}
       <h2>Your targets</h2>
       <div class="grid2">
         <label class="field"><span>Bedtime</span><input type="time" id="sBed"></label>
-        <label class="field"><span>Charge before bed (min)</span><input type="number" inputmode="numeric" id="sLead" min="15" max="240" step="5"></label>
+        <label class="field"><span>Charge lead (min)</span><input type="number" inputmode="numeric" id="sLead" min="15" max="240" step="5"></label>
         <label class="field"><span>Sleep need (hours)</span><input type="number" inputmode="decimal" id="sNeed" min="5" max="11" step="0.25"></label>
         <label class="field"><span>Daily steps goal</span><input type="number" inputmode="numeric" id="sSteps" min="1000" step="500"></label>
-        <label class="field"><span>Age (sets heart-rate zones)</span><input type="number" inputmode="numeric" id="sAge" min="10" max="90"></label>
+        <label class="field"><span>Age</span><input type="number" inputmode="numeric" id="sAge" min="10" max="90"></label>
       </div>
       <p class="note">The charge banner shows up <b id="leadTxt">60</b> minutes before bedtime, so your watch is full enough to track sleep.</p>
     </div>
@@ -381,7 +384,7 @@ const HABITS = [
 ];
 const HMAX = HABITS.reduce((a,h)=>a+h.p,0);
 
-let S = {days:{}, set:{bed:'23:00', lead:60, need:8, steps:10000}};
+let S = {days:{}, set:{bed:'23:00', lead:60, need:8, steps:10000, age:19}};
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S.days = o.days||{}; Object.assign(S.set, o.set||{}); S.setU = o.setU||0; if (o.demo) S.demo = true; } } catch(e) {}
 const save = (push = true) => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} if (push) scheduleSync(); };
 
@@ -732,7 +735,7 @@ function parseSleep(v) {
   if (!hit) { const n = num((v.match(/\d[\d\s.,]*/)||[''])[0]); if (!isFinite(n)) return NaN; t = n > 1440 ? n/3600 : n > 24 ? n/60 : n; }
   return Math.round(t*100)/100;
 }
-const STAGE = x => /deep/i.test(x) ? 3 : /rem/i.test(x) ? 1 : /awake/i.test(x) ? 0 : 2; // 0 awake 1 REM 2 core 3 deep
+const STAGE = x => /in ?bed/i.test(x) ? -1 : /deep/i.test(x) ? 3 : /rem/i.test(x) ? 1 : /awake/i.test(x) ? 0 : 2; // 0 awake 1 REM 2 core 3 deep
 const maxHR = () => Math.round(208 - 0.7 * (S.set.age || 30));
 function parseRich(txt) {
   const segs = txt.replace(/\r/g,'').split(/\n?#([a-z]+)\n/);
@@ -764,18 +767,24 @@ function parseRich(txt) {
   // night per wake-up day (like Health), and work out bedtime, wake time, stages and wake-ups.
   { const v = sec.slp||[], e = sec.slpd||[], st = sec.slv||[], list = [];
     for (let i = 0; i < Math.min(v.length, e.length); i++) { const end = T(e[i]), h = durH(v[i]);
-      if (isFinite(end) && isFinite(h) && h > 0) list.push({s: end - h*3600e3, e: end, g: st.length ? STAGE(st[i]) : 2}); }
+      if (isFinite(end) && isFinite(h) && h > 0) { const g = st.length ? STAGE(st[i]) : 2; if (g >= 0) list.push({s: end - h*3600e3, e: end, g, plain: !st.length || !/core|deep|rem|awake/i.test(st[i])}); } }
     list.sort((a,b) => a.s - b.s);
     const nights = []; for (const x of list) { const n = nights[nights.length-1];
       if (n && x.s - n.e < 90*MIN) { n.items.push(x); n.e = Math.max(n.e, x.e); } else nights.push({s: x.s, e: x.e, items: [x]}); }
+    // Overlapping samples (Watch stages plus a plain "Asleep" from another app) must not be counted twice:
+    // lay the night out minute by minute; a named stage wins over a plain "Asleep" wherever both cover a minute.
     const best = {};
-    for (const n of nights) { const sl = n.items.filter(x => x.g); if (!sl.length) continue;
-      const bed = Math.min(...sl.map(x => x.s)), wake = Math.max(...sl.map(x => x.e)), k = keyOf(new Date(wake));
-      const stg = {awake:0, rem:0, core:0, deep:0}, names = ['awake','rem','core','deep']; let wakeups = 0, asleep = 0;
-      for (const x of n.items) { if (x.e <= bed || x.s >= wake) continue; const m = (Math.min(x.e, wake) - Math.max(x.s, bed)) / MIN;
-        stg[names[x.g]] += m; if (x.g) asleep += m; else if (m >= 1) wakeups++; }
+    for (const n of nights) { if (!n.items.some(x => x.g > 0)) continue;
+      const N = Math.ceil((n.e - n.s) / MIN), line = new Array(N).fill(-1), rank = new Array(N).fill(-1);
+      for (const x of n.items) { const a = Math.max(0, Math.round((x.s - n.s)/MIN)), b = Math.min(N, Math.round((x.e - n.s)/MIN)), r = x.plain ? 0 : 1;
+        for (let m = a; m < b; m++) if (r > rank[m] || (r === rank[m] && x.g > 0 && line[m] === 0)) { line[m] = x.g; rank[m] = r; } }
+      let i0 = line.findIndex(g => g > 0), i1 = N - 1; while (i1 > i0 && !(line[i1] > 0)) i1--;
+      const bed = n.s + i0*MIN, wake = n.s + (i1+1)*MIN, k = keyOf(new Date(wake));
+      const stg = {awake:0, rem:0, core:0, deep:0}, names = ['awake','rem','core','deep'], seg = []; let wakeups = 0, asleep = 0;
+      for (let m = i0; m <= i1; m++) { const g = line[m]; if (g < 0) continue; stg[names[g]]++; if (g) asleep++;
+        const last = seg[seg.length-1];
+        if (last && last[2] === g && last[0] + last[1] === m - i0) last[1]++; else { seg.push([m - i0, 1, g]); if (g === 0) wakeups++; } }
       if (best[k] && best[k].asleep >= asleep) continue;
-      const seg = n.items.filter(x => x.e > bed && x.s < wake).map(x => [Math.round((Math.max(x.s,bed)-bed)/MIN), Math.max(1, Math.round((Math.min(x.e,wake)-Math.max(x.s,bed))/MIN)), x.g]);
       best[k] = {asleep, bed, wake, stg, wakeups, seg}; }
     for (const k in best) { const b = best[k], inWin = p => p.t >= b.bed - 30*MIN && p.t <= b.wake + 30*MIN;
       for (const f in b.stg) b.stg[f] = Math.round(b.stg[f]);
