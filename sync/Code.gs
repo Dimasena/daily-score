@@ -219,8 +219,14 @@ const HMAX = HABITS.reduce((a, h) => a + h.p, 0);
 function context_(todayKey) {
   const st = read_(sheet_());
   const D = {}, set = Object.assign({bed: '23:00', lead: 60, need: 8, steps: 10000, age: 19}, ((st.data.settings || {}).set) || {});
-  for (const k in st.data) if (/^\d{4}-\d\d-\d\d$/.test(k) && st.data[k] && !st.data[k].demo) D[k] = st.data[k];
   const has = v => typeof v === 'number' && isFinite(v);
+  const bad = {};
+  for (const k in st.data) if (/^\d{4}-\d\d-\d\d$/.test(k) && st.data[k] && !st.data[k].demo) {
+    const d = Object.assign({}, st.data[k]);
+    // an old import bug stored some nights in the wrong unit (e.g. 329.9 h): drop those
+    if (has(d.sleep) && (d.sleep > 16 || d.sleep < 0)) { bad[k] = d.sleep; delete d.sleep; delete d.stg; delete d.seg; delete d.eff; }
+    D[k] = d;
+  }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const pad = n => String(n).padStart(2, '0');
   const add = (k, n) => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -332,6 +338,7 @@ function context_(todayKey) {
   for (const x of rows.slice(0, 21)) {
     if (!D[x.k]) { L.push(wd(x.k) + ' ' + x.k + ': no data'); continue; }
     const dd = x.d;
+    if (bad[x.k] !== undefined) L.push('(' + x.k + ': the stored sleep value ' + bad[x.k] + ' h is invalid, from an old import bug; treat sleep that night as unknown.)');
     L.push(wd(x.k) + ' ' + x.k + ': score ' + f1(x.score) + ', recovery ' + f1(x.rec) + ', strain ' + f1(x.strain) + ', sleep ' + f1(x.sleep) + ' h' +
       (dd.bedT ? ' (' + clock(dd.bedT) + '-' + clock(dd.wakeT) + ')' : '') + ', sleep score ' + f1(x.sleepS) + ', HRV ' + f1(x.hrv) + ', RHR ' + f1(x.rhr) +
       ', steps ' + f1(x.steps) + ', kcal ' + f1(x.kcal) + ', exercise ' + f1(x.ex) + ' min, habits ' + x.hp + '/' + HMAX);
