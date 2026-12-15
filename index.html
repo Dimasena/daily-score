@@ -149,6 +149,9 @@ body{background:radial-gradient(120% 60% at 50% -10%,#10233a 0%,#05080c 55%,#000
 .sb{fill:rgba(123,92,255,.18)}
 .nowl{stroke:#fff;stroke-width:1;stroke-dasharray:2 3;opacity:.6}
 .daychart,.hyp,.sched{width:100%;display:block;margin:4px 0 10px}
+.rhrl{stroke:#9aa7b2;stroke-dasharray:3 4;stroke-width:1;opacity:.6}
+.sub3{font-size:13px;font-weight:600;color:var(--mute);margin:10px 0 2px;letter-spacing:.02em}.sub3 small{font-weight:400;margin-left:4px}
+.tl-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 0}.tl-head b{font-size:28px}.tl-head span{font-size:13px}
 .times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
 .times div,.mini div{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:8px 10px}
 .times small,.mini small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
@@ -246,6 +249,12 @@ nav{background:rgba(5,8,12,.8)}
     <div class="card">
       <h2>Sleep schedule</h2>
       <div id="sched"></div>
+    </div>
+    <div class="card">
+      <h2>HRV, 14 days</h2>
+      <div id="tHrv"></div>
+      <h2 style="margin-top:14px">Resting heart rate, 14 days</h2>
+      <div id="tRhr"></div>
     </div>
     <div class="card">
       <h2>Averages, 7 days</h2>
@@ -386,6 +395,12 @@ const HMAX = HABITS.reduce((a,h)=>a+h.p,0);
 
 let S = {days:{}, set:{bed:'23:00', lead:60, need:8, steps:10000, age:19}};
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S.days = o.days||{}; Object.assign(S.set, o.set||{}); S.setU = o.setU||0; if (o.demo) S.demo = true; } } catch(e) {}
+// Older versions copied yesterday's HRV and resting HR into a day that had none. Mark those copies
+// so trends skip them: a day with no HRV readings of its own whose HRV equals the day before.
+for (const k of Object.keys(S.days).sort()) { const d = S.days[k], p = new Date(k + 'T12:00'); p.setDate(p.getDate() - 1);
+  const pk = p.getFullYear() + '-' + String(p.getMonth()+1).padStart(2,'0') + '-' + String(p.getDate()).padStart(2,'0'), y = S.days[pk];
+  if (!y || d.hrvP || d.hrvAt !== undefined || d.hrv == null || d.hrv !== y.hrv) continue;
+  d.hrvAt = y.hrvAt || pk; if (d.rhr != null && d.rhr === y.rhr) d.rhrAt = y.rhrAt || pk; }
 const save = (push = true) => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} if (push) scheduleSync(); };
 
 /* ---------- sync through your own Google Sheet (see sync/Code.gs) ---------- */
@@ -565,6 +580,7 @@ function dayChart(k) {
     ${[6,12,18].map(h => `<line x1="${h/24*W}" x2="${h/24*W}" y1="0" y2="${H}" class="gl"/>`).join('')}
     ${bands.map(([a, z]) => `<rect x="${X(a)}" y="0" width="${Math.max(1, X(z) - X(a))}" height="${H}" rx="6" class="sb"/>`).join('')}
     ${path ? `<path d="${path}" fill="none" stroke="url(#hrg)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>` : `<text x="${W/2}" y="${H/2}" class="ax" text-anchor="middle">No heart-rate data for this day yet</text>`}
+    ${has(d.rhr) && path ? `<line x1="0" x2="${W}" y1="${Y(d.rhr).toFixed(1)}" y2="${Y(d.rhr).toFixed(1)}" class="rhrl"/><text x="${W-2}" y="${(Y(d.rhr)-3).toFixed(1)}" class="ax" text-anchor="end">resting ${Math.round(d.rhr)}</text>` : ''}
     ${now !== null ? `<line x1="${now}" x2="${now}" y1="0" y2="${H}" class="nowl"/>` : ''}
     ${['00','06','12','18','24'].map((h, i) => `<text x="${i/4*W}" y="${H+13}" class="ax" text-anchor="${i===0?'start':i===4?'end':'middle'}">${h}</text>`).join('')}
   </svg>`;
@@ -579,7 +595,36 @@ function dayChart(k) {
   ev.sort((a, z) => a[0] - z[0]);
   const list = ev.length ? `<ol class="events">${ev.map(([t, ic, a, z]) => `<li><time>${tm(t)}</time><span class="ic">${ic}</span><span><b>${a}</b>${z ? `<small>${z}</small>` : ''}</span></li>`).join('')}</ol>` : '<p class="note">Run the DailyScore shortcut to fill in your day.</p>';
   const tiles = `<div class="mini">${[['Steps', has(d.steps) ? Math.round(d.steps).toLocaleString() : '–'], ['Active', has(d.kcal) ? Math.round(d.kcal) + ' kcal' : '–'], ['Exercise', has(d.ex) ? Math.round(d.ex) + ' min' : '–'], ['HR range', d.hrd ? d.hrd.min + '–' + d.hrd.max : '–']].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join('')}</div>`;
-  return sv + tiles + list;
+  return `<h3 class="sub3">Heart rate</h3>` + sv + hrvDayChart(d, bands, X, now) + tiles + list;
+}
+function hrvDayChart(d, bands, X, now) {
+  const P = d.hrvP || [], W = 340, H = 70, t0 = 0;
+  if (!P.length) return `<h3 class="sub3">HRV</h3><p class="note">No HRV readings for this day.</p>`;
+  const vs = P.map(p => p[1]), lo = Math.min(...vs) * .85, hi = Math.max(...vs) * 1.1 + 1, x = m => m / 1440 * W, Y = v => H - 8 - (v - lo) / (hi - lo) * (H - 18);
+  const line = P.length > 1 ? `<path d="${P.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="#3ddc97" stroke-width="1.5" stroke-opacity=".6"/>` : '';
+  const dots = P.map(p => `<circle cx="${x(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" fill="#3ddc97"/>`).join('');
+  const lab = P.map(p => `<text x="${x(p[0]).toFixed(1)}" y="${(Y(p[1])-6).toFixed(1)}" class="ax" text-anchor="middle">${Math.round(p[1])}</text>`).join('');
+  const avg = vs.reduce((a, b) => a + b, 0) / vs.length;
+  return `<h3 class="sub3">HRV <small class="sub">${P.length} reading${P.length > 1 ? 's' : ''} · avg ${Math.round(avg)} ms</small></h3><svg class="daychart" viewBox="0 0 ${W} ${H+16}" role="img" aria-label="HRV readings through the day">
+    ${[6,12,18].map(h => `<line x1="${h/24*W}" x2="${h/24*W}" y1="0" y2="${H}" class="gl"/>`).join('')}
+    ${bands.map(([a, z]) => `<rect x="${X(a)}" y="0" width="${Math.max(1, X(z) - X(a))}" height="${H}" rx="6" class="sb"/>`).join('')}
+    ${line}${dots}${lab}${now !== null ? `<line x1="${now}" x2="${now}" y1="0" y2="${H}" class="nowl"/>` : ''}
+    ${['00','06','12','18','24'].map((h, i) => `<text x="${i/4*W}" y="${H+13}" class="ax" text-anchor="${i===0?'start':i===4?'end':'middle'}">${h}</text>`).join('')}
+  </svg>`;
+}
+function trendLine(keys, f, color, unit, lowerBetter) {
+  const W = 320, H = 90, pts = keys.map((k, i) => { const d = S.days[k] || {}; return [i, d[f+'At'] ? null : d[f]]; }).filter(p => has(p[1]));
+  if (!pts.length) return `<p class="note">No ${unit === 'ms' ? 'HRV' : 'resting heart rate'} readings in the last ${keys.length} days.</p>`;
+  const vs = pts.map(p => p[1]), lo = Math.min(...vs) - 3, hi = Math.max(...vs) + 3, avg = vs.reduce((a, b) => a + b, 0) / vs.length;
+  const x = i => 10 + i / (keys.length - 1) * (W - 20), Y = v => H - 10 - (v - lo) / (hi - lo) * (H - 26);
+  const last = vs[vs.length-1], diff = last - avg, good = lowerBetter ? diff < 0 : diff > 0;
+  return `<div class="tl-head"><b class="num" style="color:${color}">${Math.round(last)}<em class="sub">${unit}</em></b><span class="${Math.abs(diff) < 1 ? 'sub' : good ? 'up' : 'down'}">${Math.abs(diff) < 1 ? 'at your average' : (diff > 0 ? '▲ ' : '▼ ') + Math.abs(diff).toFixed(0) + ' vs ' + keys.length + '-day avg ' + Math.round(avg)}</span></div>
+  <svg class="daychart" viewBox="0 0 ${W} ${H+14}" role="img" aria-label="${f} over ${keys.length} days">
+    <line x1="0" x2="${W}" y1="${Y(avg).toFixed(1)}" y2="${Y(avg).toFixed(1)}" class="rhrl"/>
+    <path d="${pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+    ${pts.map(p => `<circle cx="${x(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" fill="${color}"/><text x="${x(p[0]).toFixed(1)}" y="${(Y(p[1])-7).toFixed(1)}" class="ax" text-anchor="middle">${Math.round(p[1])}</text>`).join('')}
+    ${keys.map((k, i) => i % 2 === (keys.length - 1) % 2 ? `<text x="${x(i).toFixed(1)}" y="${H+12}" class="ax" text-anchor="middle">${fromKey(k).getDate()}</text>` : '').join('')}
+  </svg>`;
 }
 
 let sel = 'recovery';
@@ -644,6 +689,8 @@ function vsBase(k, f, v, unit, lowerBetter) {
 }
 const statRow = (label, right) => `<div class="stat"><span>${label}</span><span>${right}</span></div>`;
 const plain = (v, unit, dp) => has(v) ? `<b>${dp ? v.toFixed(dp) : Math.round(v).toLocaleString()}<em class="sub">${unit}</em></b>` : '<b style="color:#4b5a67">–</b>';
+const staleTag = (d, f) => d[f+'At'] ? `<small class="sub" style="display:block">last reading ${esc(fmtLabel(d[f+'At']))}</small>` : '';
+const missNote = d => has(d.hrv) && has(d.rhr) ? '' : `<p class="note">Apple Health has no ${!has(d.hrv) && !has(d.rhr) ? 'HRV or resting heart rate' : !has(d.hrv) ? 'HRV' : 'resting heart rate'} for the last few days. The watch records HRV while you sleep and works out resting HR from a day of wear, so both need the watch on your wrist, snug, through the night.</p>`;
 function detailHTML(kind, d, r, st, ss) {
   if (kind === 'sleep') {
     const p = ss === null ? 'No sleep recorded. Wear the watch to bed with at least 30% battery to get a sleep score.' : ss >= 85 ? 'You met your sleep need. That sets you up for a strong recovery.' : `You slept ${d.sleep.toFixed(1)} h of the ${S.set.need} h you need. Lights out at ${S.set.bed} tonight to catch up.`;
@@ -662,7 +709,7 @@ function detailHTML(kind, d, r, st, ss) {
   }
   const p = r === null ? 'Add HRV, resting heart rate or sleep to get your recovery.' : r >= 67 ? 'Green. Your body is ready for a hard day.' : r >= 34 ? 'Yellow. Maintain: train normally but don’t overreach.' : 'Red. Take it easy and focus on rest today.';
   return `<div class="head"><h2 style="margin:0">Recovery</h2><span class="num" style="color:${col(r)}">${r ?? '–'}${r===null?'':'%'}</span></div><p>${p}</p>
-    ${statRow('HRV', vsBase(cur,'hrv',d.hrv,'ms'))}${statRow('Resting HR', vsBase(cur,'rhr',d.rhr,'bpm',true))}${has(d.rr) ? statRow('Respiratory rate', vsBase(cur,'rr',d.rr,'/min',true)) : ''}${statRow('Sleep performance', ss === null ? '<b style="color:#4b5a67">–</b>' : `<b>${ss}<em class="sub">%</em></b>`)}`;
+    ${statRow('HRV' + staleTag(d,'hrv'), vsBase(cur,'hrv',d.hrv,'ms'))}${statRow('Resting HR' + staleTag(d,'rhr'), vsBase(cur,'rhr',d.rhr,'bpm',true))}${missNote(d)}${has(d.rr) ? statRow('Respiratory rate', vsBase(cur,'rr',d.rr,'/min',true)) : ''}${statRow('Sleep performance', ss === null ? '<b style="color:#4b5a67">–</b>' : `<b>${ss}<em class="sub">%</em></b>`)}`;
 }
 function schedule(keys) {
   // each night as a bar from bedtime to wake time, on a 20:00 → 12:00 axis
@@ -680,6 +727,9 @@ function schedule(keys) {
 function renderTrends() {
   const keys = []; for (let i=6;i>=0;i--) keys.push(addDays(today(),-i));
   $('sched').innerHTML = schedule(keys);
+  { const k14 = []; for (let i = 13; i >= 0; i--) k14.push(addDays(today(), -i));
+    $('tHrv').innerHTML = trendLine(k14, 'hrv', '#3ddc97', 'ms');
+    $('tRhr').innerHTML = trendLine(k14, 'rhr', '#ff4d6d', 'bpm', true); }
   $('bars').innerHTML = keys.map(k => { const s = dayScore(k); return `<div class="bar"><b>${s ?? ''}</b><i style="height:${s ?? 0}%;background:${col(s)}"></i><span>${fromKey(k).toLocaleDateString(undefined,{weekday:'narrow'})}</span></div>`; }).join('');
   const avg = f => { const v = keys.map(f).filter(x => x !== null && isFinite(x)); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
   const g = (f) => k => { const d = S.days[k]; return d && has(d[f]) ? d[f] : null; };
@@ -761,6 +811,8 @@ function parseRich(txt) {
     for (const d of new Set([...Object.keys(w), ...Object.keys(ph)])) put(d, 'steps', Math.round(Math.max(w[d]||0, ph[d]||0))); }
   const hrvs = pairs('hrv','hrvd',val), rrs = pairs('rr','rrd',val);
   const hrvDay = byDay(hrvs, avg); for (const d in hrvDay) put(d, 'hrv', r1(hrvDay[d]));
+  { const g = {}; hrvs.forEach(p => { const t = new Date(p.t); (g[p.k] = g[p.k] || []).push([t.getHours()*60 + t.getMinutes(), r1(p.n)]); });
+    for (const d in g) put(d, 'hrvP', g[d].sort((a, b) => a[0] - b[0])); }
   const rhrDay = byDay(pairs('rhr','rhrd',val), a => a[0]); for (const d in rhrDay) put(d, 'rhr', Math.round(rhrDay[d]));
 
   // Sleep: rebuild every stage from its length and end time, join them into nights, keep the main
@@ -810,7 +862,8 @@ function parseRich(txt) {
   // Today: the watch has no HRV or resting HR yet in the morning, so fall back to yesterday's, as Health does
   const t = days[todayK] || {};
   for (const f in t) out[f] = t[f];
-  for (const f of ['hrv','rhr']) if (!has(out[f])) { const v = (days[yestK] || {})[f]; if (has(v)) out[f] = v; }
+  for (const f of ['hrv','rhr']) if (!has(out[f])) for (let i = 1; i <= 3; i++) { const dk = addDays(todayK, -i), v = (days[dk] || {})[f]; if (has(v)) { out[f] = v; out[f+'At'] = dk; break; } }
+  for (const f of ['hrv','rhr']) if (has(t[f])) out[f+'At'] = null;
   const hist = {};
   for (const k in days) if (k !== todayK && k >= addDays(todayK, -14)) { const d = days[k];
     for (const f of ['ex','kcal','steps']) if (d[f] === 0) delete d[f];
