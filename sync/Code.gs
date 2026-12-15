@@ -4,11 +4,25 @@
 // Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
 // The first app that connects (Daily Score › Setup › Sync, or ...daily-score/#connect=<web app URL>)
 // claims a random key; after that only requests carrying that key are answered.
+//
+// Coach: the app's Coach tab posts {action:'coach', key, msgs} here. The server builds a summary of
+// your days from the Sheet and asks a free model on OpenRouter. The OpenRouter key lives only in
+// Script Properties (OPENROUTER_API_KEY). To get it, run connectOpenRouter() in the editor, open
+// the logged link and click Authorize.
 
-function doGet(e) { return handle_(e, null); }
+const EXEC_URL = 'https://script.google.com/macros/s/AKfycbzI15YMNrBdfK5tfq9nDs2O3I3MORnO4MF9ZKW4OhNl-St-uqNhM10HtdfPpd6NmIRHdg/exec';
+
+function doGet(e) {
+  if (e && e.pathInfo === 'orcb') return orCallback_(e);
+  return handle_(e, null);
+}
 function doPost(e) {
   let body = {};
-  try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return out_({error: 'bad json'}); }
+  const raw = (e.postData && e.postData.contents) || '';
+  if (raw.trim().charAt(0) === '{' || !raw.trim()) {
+    try { body = JSON.parse(raw || '{}'); } catch (err) { return out_({error: 'bad json'}); }
+  } else return out_({error: 'bad json'});
+  if (body.action === 'coach') return coach_(e, body);
   return handle_(e, body);
 }
 
@@ -78,4 +92,252 @@ function write_(sh, st, k, d) {
 
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- coach: connecting OpenRouter (PKCE, no key copying) ---------- */
+
+function connectOpenRouter() {
+  const verifier = (Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  const challenge = Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier, Utilities.Charset.US_ASCII)).replace(/=+$/, '');
+  PropertiesService.getScriptProperties().setProperty('OR_PKCE', verifier + '|' + (Date.now() + 10 * 60 * 1000));
+  const url = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(EXEC_URL + '/orcb') +
+    '&code_challenge=' + challenge + '&code_challenge_method=S256';
+  Logger.log(url);
+  return url;
+}
+
+function orCallback_(e) {
+  const page = (t, m) => HtmlService.createHtmlOutput(
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font:18px system-ui;padding:40px;text-align:center">' +
+    '<h2>' + t + '</h2><p>' + m + '</p></div>').setTitle(t);
+  const props = PropertiesService.getScriptProperties();
+  const code = (e.parameter || {}).code;
+  const saved = props.getProperty('OR_PKCE');
+  props.deleteProperty('OR_PKCE');
+  if (!code) return page('Not connected', 'OpenRouter sent no code.');
+  if (!saved) return page('Not connected', 'This link was already used. Run connectOpenRouter() again.');
+  const parts = saved.split('|');
+  if (Date.now() > +parts[1]) return page('Not connected', 'The link expired. Run connectOpenRouter() again.');
+  const r = UrlFetchApp.fetch('https://openrouter.ai/api/v1/auth/keys', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({code: code, code_verifier: parts[0], code_challenge_method: 'S256'})
+  });
+  let key = null;
+  try { key = JSON.parse(r.getContentText()).key; } catch (err) {}
+  if (r.getResponseCode() !== 200 || !key) return page('Not connected', 'OpenRouter answered ' + r.getResponseCode() + '. Run connectOpenRouter() again.');
+  props.setProperty('OPENROUTER_API_KEY', key);
+  return page('Coach connected', 'You can close this tab and ask the coach in Daily Score.');
+}
+
+/* ---------- coach: models ---------- */
+
+const PREFER = ['z-ai/glm-5.3:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'];
+
+function models_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('or_models');
+  if (hit) return JSON.parse(hit);
+  let list = [];
+  try {
+    const r = UrlFetchApp.fetch('https://openrouter.ai/api/v1/models', {muteHttpExceptions: true});
+    const zero = v => v !== undefined && v !== null && Number(v) === 0;
+    list = JSON.parse(r.getContentText()).data.filter(m => {
+      const p = m.pricing || {}, a = m.architecture || {}, out = a.output_modalities || [];
+      return zero(p.prompt) && zero(p.completion) && out.length === 1 && out[0] === 'text' &&
+        (m.context_length || 0) >= 32000 && m.id !== 'openrouter/free';
+    }).map(m => m.id);
+  } catch (err) {}
+  const ids = PREFER.filter(id => list.indexOf(id) >= 0).concat(list.filter(id => PREFER.indexOf(id) < 0));
+  const pick = (ids.length ? ids : PREFER).slice(0, 3).concat(['openrouter/free']);
+  cache.put('or_models', JSON.stringify(pick), 6 * 3600);
+  return pick;
+}
+
+/* ---------- coach: chat ---------- */
+
+const SYSTEM = "You are the coach inside the user's DailyScore app (a Whoop-style daily score: a 0-100 day score from recovery, strain, sleep, steps and daily habits). " +
+  "Be direct and warm, like a good coach. Keep answers short (under 150 words unless asked), in plain words. " +
+  "Always ground what you say in their numbers and dates from the data below. Spot patterns (sleep vs. recovery, streaks, slipping trends), " +
+  "give one or two concrete things to try today or this week, and end with one useful question or next step when it fits. " +
+  "If data for a day is missing, say so instead of guessing. " +
+  "You are not a doctor: no diagnoses, and for pain, illness or worrying numbers suggest seeing a doctor. " +
+  "Reply in the language the user writes in (Russian, Kazakh or English). Plain text, short paragraphs or dashes, no tables.";
+
+function coach_(e, body) {
+  const props = PropertiesService.getScriptProperties();
+  const KEY = props.getProperty('key');
+  const given = body.key || (e.parameter || {}).k;
+  if (!KEY || given !== KEY) return out_({error: 'wrong key'});
+  const orKey = props.getProperty('OPENROUTER_API_KEY');
+  if (!orKey) return out_({error: 'The coach isn’t connected to OpenRouter yet.'});
+  const msgs = (Array.isArray(body.msgs) ? body.msgs : [])
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .slice(-10).map(m => ({role: m.role, content: m.content.slice(0, 2000)}));
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return out_({error: 'Ask a question first.'});
+  let ctx;
+  try { ctx = context_(body.today); } catch (err) { ctx = 'Could not read the data: ' + err; }
+  const messages = [{role: 'system', content: SYSTEM + '\n\n' + ctx}].concat(msgs);
+  let last = '', lastCode = 0;
+  for (const model of models_().slice(0, 4)) {
+    let r;
+    try {
+      r = UrlFetchApp.fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: {Authorization: 'Bearer ' + orKey, 'X-Title': 'DailyScore Coach', 'HTTP-Referer': 'https://dimasena.github.io/daily-score/'},
+        payload: JSON.stringify({model: model, max_tokens: 1200, messages: messages})
+      });
+    } catch (err) { last = String(err); lastCode = 0; continue; }
+    lastCode = r.getResponseCode();
+    if (lastCode === 401) return out_({error: 'OpenRouter rejected the key. Run connectOpenRouter() again.'});
+    if (lastCode !== 200) { last = r.getContentText().slice(0, 200); continue; }
+    let answer = '', used = model;
+    try {
+      const o = JSON.parse(r.getContentText());
+      answer = String(((o.choices || [])[0] || {}).message && o.choices[0].message.content || '');
+      if (model === 'openrouter/free' && o.model) used = o.model;
+    } catch (err) {}
+    answer = answer.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '').trim();
+    if (!answer) { last = 'empty answer'; lastCode = 0; continue; }
+    return out_({answer: answer, model: used});
+  }
+  if (lastCode === 429) return out_({error: 'Daily free limit reached. Try again tomorrow.'});
+  return out_({error: 'No model answered (' + (last || 'unknown') + ').'});
+}
+
+/* ---------- coach: your numbers (same scoring as the app) ---------- */
+
+const HABITS = [
+  {id: 'charged', t: 'Watch charged before bed', p: 15}, {id: 'water', t: '2+ litres of water', p: 10},
+  {id: 'sun', t: 'Morning daylight, 10 min', p: 10}, {id: 'move', t: 'Workout or 30 min walk', p: 15},
+  {id: 'food', t: 'Ate well, no late meal', p: 10}, {id: 'noalc', t: 'No alcohol', p: 10},
+  {id: 'screens', t: 'No screens 30 min before bed', p: 10}, {id: 'mind', t: 'Breathe or meditate 5 min', p: 10},
+  {id: 'read', t: 'Read or learned something', p: 10}
+];
+const HMAX = HABITS.reduce((a, h) => a + h.p, 0);
+
+function context_(todayKey) {
+  const st = read_(sheet_());
+  const D = {}, set = Object.assign({bed: '23:00', lead: 60, need: 8, steps: 10000, age: 19}, ((st.data.settings || {}).set) || {});
+  for (const k in st.data) if (/^\d{4}-\d\d-\d\d$/.test(k) && st.data[k] && !st.data[k].demo) D[k] = st.data[k];
+  const has = v => typeof v === 'number' && isFinite(v);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pad = n => String(n).padStart(2, '0');
+  const add = (k, n) => { const d = new Date(k + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const wd = k => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(k + 'T12:00:00Z').getUTCDay()];
+  const T = /^\d{4}-\d\d-\d\d$/.test(todayKey || '') ? todayKey : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+
+  const baseline = (k, f) => { const v = []; for (let i = 1; i <= 14; i++) { const d = D[add(k, -i)]; if (d && has(d[f])) v.push(d[f]); }
+    return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const sleepScore = d => {
+    if (!d || !has(d.sleep)) return null;
+    const dur = clamp(d.sleep / set.need, 0, 1) * 100;
+    if (!d.stg) return Math.round(dur);
+    const asleep = d.stg.core + d.stg.deep + d.stg.rem || 1, rest = (d.stg.deep + d.stg.rem) / asleep;
+    const eff = has(d.eff) ? clamp((d.eff - 70) / 20, 0, 1) * 100 : dur;
+    return Math.round(dur * .6 + eff * .15 + clamp(rest / .4, 0, 1) * 100 * .15 + clamp(100 - (d.wakeups || 0) * 8, 0, 100) * .1);
+  };
+  const recovery = k => {
+    const d = D[k]; if (!d) return null; const parts = [];
+    if (has(d.hrv)) { const b = baseline(k, 'hrv'); parts.push([clamp(b ? 50 + (d.hrv / b - 1) * 160 : clamp((d.hrv - 20) / 80 * 100, 0, 100), 0, 100), .5]); }
+    if (has(d.rhr)) { const b = baseline(k, 'rhr'); parts.push([clamp(b ? 50 - (d.rhr / b - 1) * 400 : clamp((80 - d.rhr) / 35 * 100, 0, 100), 0, 100), .25]); }
+    if (has(d.rr)) { const b = baseline(k, 'rr'); if (b) parts.push([clamp(70 - Math.abs(d.rr / b - 1) * 600, 0, 100), .1]); }
+    const ss = sleepScore(d); if (ss !== null) parts.push([ss, .25]);
+    if (!parts.length) return null;
+    const w = parts.reduce((a, p) => a + p[1], 0);
+    return Math.round(parts.reduce((a, p) => a + p[0] * p[1], 0) / w);
+  };
+  const strain = d => {
+    const hs = d && d.hrd && d.hrd.cov >= 180 ? Math.round(21 * (1 - Math.exp(-d.hrd.trimp / 250)) * 10) / 10 : null;
+    if (!d || (!has(d.kcal) && !has(d.ex) && !has(d.steps))) return hs;
+    const load = (d.kcal || 0) + (d.ex || 0) * 5 + (has(d.kcal) ? 0 : (d.steps || 0) * 0.04);
+    const as = Math.round(21 * (1 - Math.exp(-load / 900)) * 10) / 10;
+    return hs === null ? as : Math.max(hs, as);
+  };
+  const target = r => r === null ? 10 : r >= 67 ? 14 : r >= 34 ? 10.5 : 7;
+  const habitPts = d => HABITS.reduce((a, h) => a + (d && d.habits && d.habits[h.id] ? h.p : 0), 0);
+  const dayScore = k => {
+    const d = D[k]; if (!d) return null;
+    const r = recovery(k), s = strain(d), hp = habitPts(d);
+    if (r === null && s === null && hp === 0) return null;
+    const parts = [];
+    if (r !== null) parts.push([r, .35]);
+    if (s !== null) parts.push([clamp(100 - Math.abs(s - target(r)) * 9, 0, 100), .3]);
+    if (has(d.steps)) parts.push([clamp(d.steps / set.steps, 0, 1) * 100, .1]);
+    parts.push([hp / HMAX * 100, .25]);
+    const w = parts.reduce((a, p) => a + p[1], 0);
+    return Math.round(parts.reduce((a, p) => a + p[0] * p[1], 0) / w);
+  };
+
+  const row = k => { const d = D[k] || {}; return {k: k, d: d, score: dayScore(k), rec: recovery(k), strain: strain(D[k]), sleepS: sleepScore(d),
+    sleep: has(d.sleep) ? d.sleep : null, hrv: has(d.hrv) && !d.hrvAt ? d.hrv : null, rhr: has(d.rhr) && !d.rhrAt ? d.rhr : null,
+    steps: has(d.steps) ? d.steps : null, kcal: has(d.kcal) ? d.kcal : null, ex: has(d.ex) ? d.ex : null, hp: D[k] ? habitPts(d) : null}; };
+  const rows = []; for (let i = 0; i < 60; i++) rows.push(row(add(T, -i)));
+  const f1 = v => v === null ? '–' : (Math.round(v * 10) / 10).toString();
+  const avg = (list, f) => { const v = list.map(x => x[f]).filter(x => x !== null); return v.length ? {v: v.reduce((a, b) => a + b, 0) / v.length, n: v.length} : null; };
+  const fmtAvg = a => a ? f1(a.v) + ' (' + a.n + ' days)' : 'no data';
+  const hmm = m => Math.floor(m / 60) + 'h ' + pad(Math.round(m % 60)) + 'm';
+  const clock = t => { if (!t) return '?'; const d = new Date(t); return Utilities.formatDate(d, Session.getScriptTimeZone(), 'HH:mm'); };
+
+  const L = [];
+  L.push('DATA FROM THE APP (today is ' + wd(T) + ' ' + T + '; days run midnight to midnight; sleep belongs to the morning you woke up).');
+  L.push('Scores: day score 0-100 (recovery 35%, strain vs target 30%, steps 10%, habits 25%); recovery 0-100% from HRV vs 14-day baseline, resting HR, respiratory rate and sleep; strain 0-21 (like Whoop); sleep score 0-100 vs a ' + set.need + ' h need. Recovery >=67 green, 34-66 yellow, <34 red. Strain target: 14 if green, 10.5 if yellow, 7 if red.');
+  L.push('Goals: sleep ' + set.need + ' h, bedtime ' + set.bed + ', ' + set.steps + ' steps a day, age ' + set.age + '. Habits (points): ' + HABITS.map(h => h.t + ' ' + h.p).join('; ') + '.');
+
+  // streak: days in a row with day score >= 50
+  let n = 0, k = T; if ((dayScore(k) || 0) < 50) k = add(k, -1);
+  while ((dayScore(k) || 0) >= 50) { n++; k = add(k, -1); }
+  L.push('Streak: ' + n + ' day(s) in a row with a day score of 50+.');
+
+  const t = rows[0], d = t.d;
+  L.push('');
+  L.push('TODAY ' + T + ': day score ' + f1(t.score) + ', recovery ' + f1(t.rec) + '%, strain ' + f1(t.strain) + ' (target ' + target(t.rec) + '), sleep score ' + f1(t.sleepS) + '.');
+  if (t.sleep !== null) {
+    let s = 'Last night: asleep ' + f1(t.sleep) + ' h';
+    if (d.bedT) s += ', fell asleep ' + clock(d.bedT) + ', woke ' + clock(d.wakeT);
+    if (d.stg) s += ', awake ' + hmm(d.stg.awake) + ', REM ' + hmm(d.stg.rem) + ', core ' + hmm(d.stg.core) + ', deep ' + hmm(d.stg.deep);
+    if (has(d.eff)) s += ', efficiency ' + d.eff + '%';
+    if (has(d.wakeups)) s += ', ' + d.wakeups + ' wake-ups';
+    L.push(s + '.');
+  } else L.push('Last night: no sleep data (watch may not have been worn or charged).');
+  L.push('HRV ' + (has(d.hrv) ? d.hrv + ' ms' + (d.hrvAt ? ' (no reading today; last reading ' + d.hrvAt + ')' : '') : 'none') +
+    ', resting HR ' + (has(d.rhr) ? d.rhr + ' bpm' + (d.rhrAt ? ' (last reading ' + d.rhrAt + ')' : '') : 'none') +
+    (has(d.rr) ? ', respiratory rate ' + d.rr + '/min' : '') +
+    ', steps ' + f1(t.steps) + ', active energy ' + f1(t.kcal) + ' kcal, exercise ' + f1(t.ex) + ' min.');
+  const done = HABITS.filter(h => d.habits && d.habits[h.id]).map(h => h.t);
+  L.push('Habits ticked today: ' + (done.length ? done.join(', ') : 'none yet') + ' (' + t.hp + '/' + HMAX + ' points).');
+  const bh = baseline(T, 'hrv'), br = baseline(T, 'rhr');
+  L.push('14-day baselines: HRV ' + (bh ? f1(bh) + ' ms' : 'not enough data') + ', resting HR ' + (br ? f1(br) + ' bpm' : 'not enough data') + '.');
+
+  const F = [['score', 'day score'], ['rec', 'recovery %'], ['strain', 'strain'], ['sleepS', 'sleep score'], ['sleep', 'sleep h'],
+    ['hrv', 'HRV ms'], ['rhr', 'resting HR'], ['steps', 'steps'], ['hp', 'habit points']];
+  const w1 = rows.slice(0, 7), w0 = rows.slice(7, 14), m1 = rows.slice(0, 30);
+  L.push('');
+  L.push('AVERAGES (last 7 days incl. today / previous 7 days / last 30 days):');
+  for (const [f, name] of F) {
+    const a = avg(w1, f), b = avg(w0, f), c = avg(m1, f);
+    let tr = '';
+    if (a && b) { const dlt = a.v - b.v; tr = Math.abs(dlt) < 0.05 * Math.max(1, Math.abs(b.v)) ? ' -> flat' : dlt > 0 ? ' -> up ' + f1(dlt) : ' -> down ' + f1(-dlt); }
+    L.push('- ' + name + ': ' + fmtAvg(a) + ' / ' + fmtAvg(b) + ' / ' + fmtAvg(c) + tr);
+  }
+  const scored = m1.filter(x => x.score !== null);
+  if (scored.length) {
+    const s = scored.slice().sort((a, b) => b.score - a.score);
+    const lab = x => wd(x.k) + ' ' + x.k + ' (' + x.score + ', recovery ' + f1(x.rec) + ', sleep ' + f1(x.sleep) + ' h)';
+    L.push('Best days (30 d): ' + s.slice(0, 3).map(lab).join('; ') + '.');
+    L.push('Worst days (30 d): ' + s.slice(-3).reverse().map(lab).join('; ') + '.');
+  }
+  L.push('');
+  L.push('DAY BY DAY, newest first (– means no data):');
+  for (const x of rows.slice(0, 21)) {
+    if (!D[x.k]) { L.push(wd(x.k) + ' ' + x.k + ': no data'); continue; }
+    const dd = x.d;
+    L.push(wd(x.k) + ' ' + x.k + ': score ' + f1(x.score) + ', recovery ' + f1(x.rec) + ', strain ' + f1(x.strain) + ', sleep ' + f1(x.sleep) + ' h' +
+      (dd.bedT ? ' (' + clock(dd.bedT) + '-' + clock(dd.wakeT) + ')' : '') + ', sleep score ' + f1(x.sleepS) + ', HRV ' + f1(x.hrv) + ', RHR ' + f1(x.rhr) +
+      ', steps ' + f1(x.steps) + ', kcal ' + f1(x.kcal) + ', exercise ' + f1(x.ex) + ' min, habits ' + x.hp + '/' + HMAX);
+  }
+  const older = Object.keys(D).filter(k2 => k2 < add(T, -20)).length;
+  if (older) L.push('(' + older + ' older day(s) are in the averages above or not shown.)');
+  if (!Object.keys(D).length) L.push('No days synced yet.');
+  return L.join('\n');
 }

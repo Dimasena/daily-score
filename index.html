@@ -175,6 +175,34 @@ body{background:radial-gradient(120% 60% at 50% -10%,#10233a 0%,#05080c 55%,#000
 .events .ic{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;background:#141c24;font-size:13px;position:relative}
 .events b{display:block;font-weight:600;font-size:15px}.events small{color:var(--mute);font-size:13px}
 nav{background:rgba(5,8,12,.8)}
+/* ---- coach ---- */
+nav{grid-template-columns:repeat(4,1fr)}
+#v-coach:not([hidden]){display:flex;flex-direction:column;min-height:calc(100svh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.chat{display:flex;flex-direction:column;gap:10px;padding:4px 0 8px;flex:1}
+.chat-empty{color:var(--mute);font-size:15px;text-align:center;padding:28px 12px 8px}
+.chat-empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.bub{max-width:86%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.u{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:6px}
+.bub.a{align-self:flex-start;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.07);border-bottom-left-radius:6px}
+.bub.a b{color:#fff}
+.bub.err{border-color:rgba(255,59,78,.5);color:#f1b9b9}
+.bub small{display:block;margin-top:6px;font-size:11px;color:var(--mute);letter-spacing:.02em;white-space:normal}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--mute)}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.15);border-top-color:var(--green);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.composer{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;padding:8px 0 6px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.85) 30%)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:38px;padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);font-size:14px;color:var(--ink);white-space:nowrap}
+.chips button:disabled{opacity:.4}
+.ask{display:flex;gap:8px;align-items:flex-end;background:#0b1218;border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:6px 6px 6px 14px}
+.ask textarea{flex:1;min-height:24px;max-height:140px;height:36px;resize:none;border:0;background:none;padding:6px 0;font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);outline:none}
+.ask button{flex:none;width:40px;height:40px;border-radius:50%;background:var(--green);color:#04130a;display:grid;place-items:center}
+.ask button:disabled{background:#1d2834;color:var(--mute)}
+.coachhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.coachhead h2{margin:0}
+.coachhead button{min-height:36px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.06);font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
 @media (prefers-reduced-motion:no-preference){.dial circle.p{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}}
 @media (prefers-reduced-motion:no-preference){.ring circle.p{transition:stroke-dashoffset .8s ease}.bar i{transition:height .5s ease}}
 </style>
@@ -337,12 +365,30 @@ nav{background:rgba(5,8,12,.8)}
       <div class="msg" id="backupMsg"></div>
     </div>
   </section>
+  <!-- COACH -->
+  <section class="view" id="v-coach" hidden>
+    <div class="coachhead"><h2>Coach <span class="sub">· sees your numbers</span></h2><button id="coachClear" type="button">Clear</button></div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="composer">
+      <div class="chips" id="chips">
+        <button type="button">How was my week?</button>
+        <button type="button">Why is my recovery low?</button>
+        <button type="button">What should I focus on today?</button>
+        <button type="button">Как улучшить сон?</button>
+      </div>
+      <form class="ask" id="askForm">
+        <textarea id="askTxt" rows="1" placeholder="Ask your coach…" aria-label="Message to your coach" enterkeyhint="send"></textarea>
+        <button id="askGo" type="submit" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </form>
+    </div>
+  </section>
 </main>
 
 <div class="toast" id="toast" role="status" hidden></div>
 <nav>
   <button data-v="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
   <button data-v="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Trends</button>
+  <button data-v="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>Coach</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Setup</button>
 </nav>
 
@@ -889,12 +935,13 @@ function mergeDay(d, o) { for (const f in o) { if (f === 'hrd' && d.hrd && (d.hr
 function applyData(k, o) { clearDemo(); mergeDay(day(k), o); save(); render(); }
 
 /* ---------- events ---------- */
-const views = ['today','trends','setup'];
+const views = ['today','trends','coach','setup'];
 function show(v) {
   views.forEach(x => { $('v-'+x).hidden = x !== v; });
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   $('prev').parentElement.style.visibility = v === 'today' ? 'visible' : 'hidden';
   window.scrollTo(0,0);
+  if (v === 'coach') { renderChat(); requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
 }
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
 $('prev').addEventListener('click', () => { cur = addDays(cur,-1); render(); });
@@ -958,6 +1005,53 @@ $('syncNow').addEventListener('click', () => { if (setSyncUrl($('syncUrl').value
 $('syncCopy').addEventListener('click', () => { if (!SY.url) { $('syncMsg').className = 'msg err'; $('syncMsg').textContent = 'Add the sync link first.'; return; }
   copy(location.origin + location.pathname + '?sync=' + encodeURIComponent(SY.url), $('syncCopy')); });
 addEventListener('hashchange', () => { if (syncFromHash()) { renderSync(); sync(); } connectFromHash(); });
+
+/* ---------- coach: chat with a free model through your sync script (sync/Code.gs) ---------- */
+const CK = 'dailyscore.coach';
+let CH = [], coachBusy = false;
+try { CH = JSON.parse(localStorage.getItem(CK) || '[]'); if (!Array.isArray(CH)) CH = []; } catch(e) { CH = []; }
+const saveCH = () => { CH = CH.slice(-30); try { localStorage.setItem(CK, JSON.stringify(CH)); } catch(e) {} };
+// escape everything, then allow only **bold**; drop # headings and stray single *
+const md = t => esc(String(t).replace(/^\s{0,3}#{1,6}\s*/gm, ''))
+  .replace(/\*\*([^*\n][^*]*?)\*\*/g, '<b>$1</b>').replace(/\*/g, '');
+function renderChat() {
+  const el = $('chat');
+  let h = CH.map(m => m.role === 'user' ? `<div class="bub u">${esc(m.content)}</div>`
+    : `<div class="bub a${m.err ? ' err' : ''}">${m.err ? esc(m.content) : md(m.content)}${m.model ? `<small>${esc(m.model)}</small>` : ''}</div>`).join('');
+  if (!CH.length) h = SY.url ? `<div class="chat-empty"><b>Ask about your days</b>Your coach reads your scores, sleep, HRV, strain and habits, with dates.</div>`
+    : `<div class="chat-empty"><b>Turn on Sync first</b>The coach reads your numbers from your sync sheet. Set up Sync on the Setup tab.</div>`;
+  if (coachBusy) h += `<div class="bub a thinking"><span class="spin" aria-hidden="true"></span>Thinking…</div>`;
+  el.innerHTML = h;
+  $('askGo').disabled = coachBusy || !$('askTxt').value.trim();
+  document.querySelectorAll('#chips button').forEach(b => b.disabled = coachBusy);
+  $('coachClear').hidden = !CH.length;
+}
+const scrollEnd = () => requestAnimationFrame(() => window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'}));
+async function askCoach(q) {
+  q = (q || '').trim(); if (!q || coachBusy) return;
+  CH.push({role:'user', content:q.slice(0, 2000)}); saveCH();
+  if (!SY.url) { CH.push({role:'assistant', content:'Set up Sync on the Setup tab first, so I can read your numbers.', err:true}); saveCH(); renderChat(); scrollEnd(); return; }
+  coachBusy = true; renderChat(); scrollEnd();
+  try {
+    if (!syncing) await sync();   // push today's ticks first, so the coach sees them
+    const msgs = CH.filter(m => !m.err).slice(-10).map(m => ({role:m.role, content:String(m.content).slice(0, 2000)}));
+    const k = new URL(SY.url).searchParams.get('k');
+    const r = await fetch(SY.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'coach', key:k, today: today(), msgs})});
+    const o = await r.json();
+    if (o.error || !o.answer) throw new Error(o.error || 'No answer');
+    CH.push({role:'assistant', content:o.answer, model:o.model || ''});
+  } catch(e) {
+    CH.push({role:'assistant', content: 'Couldn’t reach the coach: ' + String(e && e.message || e), err:true});
+  }
+  coachBusy = false; saveCH(); renderChat(); scrollEnd();
+}
+const grow = () => { const t = $('askTxt'); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; $('askGo').disabled = coachBusy || !t.value.trim(); };
+$('askTxt').addEventListener('input', grow);
+$('askTxt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('askForm').requestSubmit(); } });
+$('askForm').addEventListener('submit', e => { e.preventDefault(); const t = $('askTxt'); const q = t.value; t.value = ''; grow(); askCoach(q); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) askCoach(b.textContent); });
+$('coachClear').addEventListener('click', () => { if (coachBusy) return; CH = []; saveCH(); renderChat(); });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
 function urlData(){ const m = /[#&?]d=([^&#]*)/.exec(location.hash) || /[?&]d=([^&#]*)/.exec(location.search); if (!m) return '';
