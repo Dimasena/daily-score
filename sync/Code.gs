@@ -23,7 +23,49 @@ function doPost(e) {
     try { body = JSON.parse(raw || '{}'); } catch (err) { return out_({error: 'bad json'}); }
   } else return out_({error: 'bad json'});
   if (body.action === 'coach') return coach_(e, body);
+  if (body.action === 'inbox') return inbox_(body);
   return handle_(e, body);
+}
+
+/* ---------- inbox: Shortcut imports that landed in a copy of the app with no sync link ----------
+   iPhone clears Safari's site data now and then, which loses Safari's sync link, while the
+   Shortcut keeps opening Safari. That copy then posts the raw import here (no key needed: it is
+   the same text the Shortcut puts in the link). Connected apps collect it on their next sync and
+   apply it exactly as if they had opened the link themselves. Kept 7 days, at most 30 entries. */
+const INBOX_CHUNK = 45000, INBOX_MAX = 30, INBOX_DAYS = 7;
+function inboxSheet_() {
+  const ss = sheet_().getParent();
+  let sh = ss.getSheetByName('Inbox');
+  if (!sh) { sh = ss.insertSheet('Inbox'); sh.appendRow(['id', 'day', 'raw']); sh.getRange('B:B').setNumberFormat('@'); }
+  return sh;
+}
+function inbox_(body) {
+  const raw = String(body.raw || ''), day = String(body.day || '');
+  if (!raw || raw.length > 400000 || !/^\d{4}-\d\d-\d\d$/.test(day)) return out_({error: 'bad import'});
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = inboxSheet_(), rows = inboxRead_(sh);
+    const id = Math.max(Date.now(), rows.length ? rows[rows.length - 1].id + 1 : 0);
+    rows.push({id: id, day: day, raw: raw});
+    const keep = rows.filter(r => r.id > id - INBOX_DAYS * 864e5).slice(-INBOX_MAX);
+    sh.clearContents();
+    const vals = [['id', 'day', 'raw']].concat(keep.map(r => {
+      const parts = []; for (let i = 0; i < r.raw.length; i += INBOX_CHUNK) parts.push(r.raw.slice(i, i + INBOX_CHUNK));
+      return [String(r.id), r.day].concat(parts);
+    }));
+    const w = Math.max.apply(null, vals.map(v => v.length));
+    sh.getRange(1, 1, vals.length, w).setValues(vals.map(v => v.concat(Array(w - v.length).fill(''))));
+    return out_({ok: true, id: id});
+  } finally { lock.releaseLock(); }
+}
+function inboxRead_(sh) {
+  const v = sh.getDataRange().getValues(), rows = [];
+  for (let i = 1; i < v.length; i++) {
+    const id = Number(v[i][0]);
+    if (id) rows.push({id: id, day: String(v[i][1]), raw: v[i].slice(2).join('')});
+  }
+  return rows;
 }
 
 function handle_(e, body) {
@@ -55,7 +97,9 @@ function handle_(e, body) {
     const s = st.data.settings || {};
     const days = {};
     for (const k in st.data) if (k !== 'settings') days[k] = st.data[k];
-    return out_({days: days, set: s.set || null, setU: s.setU || 0});
+    const since = Number((body && body.inboxAt) || p.inboxAt || 0);
+    const inbox = inboxRead_(inboxSheet_()).filter(r => r.id > since);
+    return out_({days: days, set: s.set || null, setU: s.setU || 0, inbox: inbox});
   } finally { lock.releaseLock(); }
 }
 
