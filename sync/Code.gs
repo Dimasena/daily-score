@@ -36,7 +36,8 @@ const INBOX_CHUNK = 45000, INBOX_MAX = 30, INBOX_DAYS = 7;
 function inboxSheet_() {
   const ss = sheet_().getParent();
   let sh = ss.getSheetByName('Inbox');
-  if (!sh) { sh = ss.insertSheet('Inbox'); sh.appendRow(['id', 'day', 'raw']); sh.getRange('B:B').setNumberFormat('@'); }
+  // Always last, so it never takes the place of the days sheet
+  if (!sh) { sh = ss.insertSheet('Inbox', ss.getNumSheets()); sh.appendRow(['id', 'day', 'raw']); }
   return sh;
 }
 function inbox_(body) {
@@ -50,12 +51,17 @@ function inbox_(body) {
     rows.push({id: id, day: day, raw: raw});
     const keep = rows.filter(r => r.id > id - INBOX_DAYS * 864e5).slice(-INBOX_MAX);
     sh.clearContents();
+    // Each piece of the import starts with '~' and every cell is plain text: otherwise Sheets reads a
+    // piece that happens to start with '-', '+' or '=' (inside a date like 2026-12-17T08:15+05:00)
+    // as a formula or a number, and the joined import can no longer be read.
     const vals = [['id', 'day', 'raw']].concat(keep.map(r => {
-      const parts = []; for (let i = 0; i < r.raw.length; i += INBOX_CHUNK) parts.push(r.raw.slice(i, i + INBOX_CHUNK));
+      const parts = []; for (let i = 0; i < r.raw.length; i += INBOX_CHUNK) parts.push('~' + r.raw.slice(i, i + INBOX_CHUNK));
       return [String(r.id), r.day].concat(parts);
     }));
     const w = Math.max.apply(null, vals.map(v => v.length));
-    sh.getRange(1, 1, vals.length, w).setValues(vals.map(v => v.concat(Array(w - v.length).fill(''))));
+    const rg = sh.getRange(1, 1, vals.length, w);
+    rg.setNumberFormat('@');
+    rg.setValues(vals.map(v => v.concat(Array(w - v.length).fill(''))));
     return out_({ok: true, id: id});
   } finally { lock.releaseLock(); }
 }
@@ -63,7 +69,9 @@ function inboxRead_(sh) {
   const v = sh.getDataRange().getValues(), rows = [];
   for (let i = 1; i < v.length; i++) {
     const id = Number(v[i][0]);
-    if (id) rows.push({id: id, day: String(v[i][1]), raw: v[i].slice(2).join('')});
+    const day = v[i][1] instanceof Date ? Utilities.formatDate(v[i][1], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v[i][1]);
+    if (id && /^\d{4}-\d\d-\d\d$/.test(day))
+      rows.push({id: id, day: day, raw: v[i].slice(2).map(c => { c = String(c); return c.charAt(0) === '~' ? c.slice(1) : c; }).join('')});
   }
   return rows;
 }
@@ -98,7 +106,9 @@ function handle_(e, body) {
     const days = {};
     for (const k in st.data) if (k !== 'settings') days[k] = st.data[k];
     const since = Number((body && body.inboxAt) || p.inboxAt || 0);
-    const inbox = inboxRead_(inboxSheet_()).filter(r => r.id > since);
+    // A problem with the inbox must never stop the days from syncing
+    let inbox = [];
+    try { inbox = inboxRead_(inboxSheet_()).filter(r => r.id > since); } catch (err) {}
     return out_({days: days, set: s.set || null, setU: s.setU || 0, inbox: inbox});
   } finally { lock.releaseLock(); }
 }
@@ -114,8 +124,17 @@ function sheet_() {
     const sh = ss.getSheets()[0];
     sh.getRange('A:A').setNumberFormat('@');
     sh.appendRow(['day', 'updated', 'data']);
+    p.setProperty('dataSheet', String(sh.getSheetId()));
+    return sh;
   }
-  return ss.getSheets()[0];
+  // The days sheet: remembered by id, so a new tab (Inbox) or moving tabs around can't swap it
+  const sid = p.getProperty('dataSheet');
+  const all = ss.getSheets();
+  let sh = sid ? all.filter(s => String(s.getSheetId()) === sid)[0] : null;
+  if (!sh) sh = all.filter(s => s.getName() !== 'Inbox' && String(s.getRange('A1').getValue()) === 'day')[0]
+    || all.filter(s => s.getName() !== 'Inbox')[0];
+  if (sh) p.setProperty('dataSheet', String(sh.getSheetId()));
+  return sh || all[0];
 }
 
 // The day key is kept inside the JSON too, so Sheets can't turn it into a date.

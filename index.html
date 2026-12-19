@@ -482,9 +482,11 @@ async function sync() {
     if (o.set && (o.setU||0) > (S.setU||0)) { Object.assign(S.set, o.set); S.setU = o.setU; changed = true; }
     let fromInbox = false;
     for (const it of (o.inbox||[]).sort((a,b) => a.id - b.id)) { if (it.id <= (SY.inboxAt||0)) continue;
-      try { const x = parseImport(it.raw); if (S.demo) clearDemo(false);
+      try { const x = parseImport(it.raw, new Date(it.id)); if (!x) throw new Error('no readable data');
+        if (S.demo) clearDemo(false);
         if (x.history) for (const k in x.history) mergeDay(day(k), x.history[k]);
-        mergeDay(day(it.day), x); fromInbox = changed = true; } catch(e) {}
+        mergeDay(day(it.day), x); fromInbox = changed = true; SY.inboxErr = ''; }
+      catch(e) { SY.inboxErr = 'An import from ' + it.day + ' could not be read (' + (e && e.message || e) + ')'; }
       SY.inboxAt = it.id; }
     SY.setHash = JSON.stringify(S.set);
     SY.at = Date.now(); SY.err = '';
@@ -843,12 +845,12 @@ function parseSleep(v) {
 }
 const STAGE = x => /in ?bed/i.test(x) ? -1 : /deep/i.test(x) ? 3 : /rem/i.test(x) ? 1 : /awake/i.test(x) ? 0 : 2; // 0 awake 1 REM 2 core 3 deep
 const maxHR = () => Math.round(208 - 0.7 * (S.set.age || 30));
-function parseRich(txt) {
+function parseRich(txt, now) {
   const segs = txt.replace(/\r/g,'').split(/\n?#([a-z]+)\n/);
   if (segs.length < 3) return null;
   const out = parseImport(segs[0]) || {}, sec = {};
   for (let i = 1; i < segs.length; i += 2) sec[segs[i]] = segs[i+1].split('\n').map(x => x.trim()).filter(Boolean);
-  const todayK = keyOf(new Date()), yestK = addDays(todayK, -1), MIN = 60e3;
+  const todayK = keyOf(now || new Date()), yestK = addDays(todayK, -1), MIN = 60e3;
   const T = x => Date.parse(String(x).replace(/(\d)\s+(\d\d:?\d\d)$/, '$1+$2'));
   const pairs = (vk, dk, f) => { const v = sec[vk]||[], d = sec[dk]||[], r = [];
     for (let i = 0; i < Math.min(v.length, d.length); i++) { const t = T(d[i]), n = f(v[i]); if (isFinite(t) && isFinite(n)) r.push({t, n, k: keyOf(new Date(t))}); } return r; };
@@ -928,8 +930,9 @@ function parseRich(txt) {
   Object.defineProperty(out, 'history', {value: hist, enumerable: false});
   return out;
 }
-function parseImport(txt) {
-  if (/\n#[a-z]+\n/.test(txt)) return parseRich(txt);
+// now: when the Shortcut ran (an import collected later from the inbox is read as of that moment)
+function parseImport(txt, now) {
+  if (/\n#[a-z]+\n/.test(txt)) return parseRich(txt, now);
   const out = {}; let any = false;
   const re = /([a-z]+)\s*[=:]\s*([^=]*?)(?=\s+[a-z]+\s*[=:]|$)/gi; let m;
   while ((m = re.exec(txt.replace(/\n/g,' ')))) {
@@ -1003,7 +1006,7 @@ function renderSync() {
   const m = $('syncMsg'); if (document.activeElement !== $('syncUrl')) $('syncUrl').value = SY.url;
   if (!SY.url) { m.className = 'msg'; m.textContent = 'Not set up. Data stays on this phone only.'; }
   else if (SY.err) { m.className = 'msg err'; m.textContent = 'Sync failed: ' + SY.err; }
-  else if (SY.at) { m.className = 'msg ok'; m.textContent = 'Synced at ' + new Date(SY.at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
+  else if (SY.at) { m.className = 'msg ok'; m.textContent = 'Synced at ' + new Date(SY.at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + (SY.inboxErr ? ' · ' + SY.inboxErr : ''); }
   else { m.className = 'msg'; m.textContent = 'Connecting…'; }
   $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 }
@@ -1073,7 +1076,10 @@ function importFromUrl(){ const q = urlData(); if (!q) return; let o = null, err
   if (o) { if (o.history) { clearDemo(); for (const k in o.history) mergeDay(day(k), o.history[k]); }
     applyData(today(), o); t.textContent = 'Apple Watch data imported' + (has(o.sleep) ? '' : ' · no sleep data');
     if (!SY.url) fetch(INBOX, {method:'POST', body: JSON.stringify({action:'inbox', day: today(), raw: q}), headers:{'Content-Type':'text/plain;charset=utf-8'}})
-      .then(r => r.json()).then(r => { if (r.ok) { t.textContent += ' · sent to your other copies'; t.hidden = false; setTimeout(() => t.hidden = true, 3500); } }).catch(() => {}); }
+      .then(r => r.json()).then(r => { if (!r.ok) throw new Error(r.error || 'no answer');
+        t.textContent += ' · sent to your other copies'; t.hidden = false; setTimeout(() => t.hidden = true, 3500); })
+      .catch(e => { t.textContent = 'Imported here, but not sent to your Home Screen app (' + (e && e.message || e) + '). Open Setup › Sync and paste your sync link.';
+        t.hidden = false; setTimeout(() => t.hidden = true, 8000); }); }
   else t.textContent = 'Import failed: ' + (err || 'no readable data') + ' — see Setup › Last import';
   t.hidden = false; setTimeout(() => t.hidden = true, o ? 3500 : 8000);
   history.replaceState(null,'',location.pathname + location.search); }
