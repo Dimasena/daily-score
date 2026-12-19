@@ -205,6 +205,38 @@ nav{grid-template-columns:repeat(4,1fr)}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
 @media (prefers-reduced-motion:no-preference){.dial circle.p{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}}
 @media (prefers-reduced-motion:no-preference){.ring circle.p{transition:stroke-dashoffset .8s ease}.bar i{transition:height .5s ease}}
+/* trainings */
+nav{grid-template-columns:repeat(5,1fr)}
+nav button{font-size:12px}
+.pulse{display:flex;flex-direction:column;gap:12px}
+.pulse-now{display:flex;align-items:center;gap:14px}
+.pulse-now svg{width:42px;height:42px;color:var(--red);flex:none}
+.pulse-now .num{font-size:52px;line-height:1}
+.pulse-now .u{color:var(--mute);font:500 15px Inter,sans-serif;margin-left:4px}
+.pulse-now small{display:block;color:var(--mute);font-size:13px}
+.pulse .btn{flex:none;background:var(--red)}
+.pulse .btn:disabled{opacity:.6}
+@media (prefers-reduced-motion:no-preference){.beat{animation:beat 1.1s ease-in-out infinite;transform-origin:center}@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.14)}30%{transform:scale(1)}45%{transform:scale(1.08)}}}
+.ses{border-top:1px solid var(--line);padding:14px 0}.ses:first-child{border-top:0;padding-top:2px}.ses:last-child{padding-bottom:0}
+.ses-h{display:flex;align-items:center;gap:12px}
+.ses-i{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:21px;flex:none}
+.ses-h b{display:block;font-size:16px;line-height:1.25}
+.ses-h small{display:block;color:var(--mute);font-size:13px}
+.ses-h em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.06);white-space:nowrap;flex:none}
+.ses .metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.ses .m{padding:8px 9px}.ses .m .num{font-size:22px}.ses .m small{font-size:12px}
+.ses .note{margin:10px 0 0}
+.zbar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.06);margin:12px 0 6px}
+.zbar i{display:block;height:100%}
+.zleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute)}
+.zleg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.seschart{width:100%;display:block;margin-top:10px}
+.seschart .ax{font-size:10px;fill:var(--mute)}
+.nxt{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.nxt:first-child{border-top:0;padding-top:0}
+.nxt small{display:block;color:var(--mute);font-size:13px}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.trrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.trrow:first-of-type{border-top:0}
+.trrow span{font-size:18px}.trrow small{color:var(--mute)}.trrow em{margin-left:auto;font-style:normal;font-weight:600;font-size:13px}
 </style>
 </head>
 <body>
@@ -232,6 +264,7 @@ nav{grid-template-columns:repeat(4,1fr)}
 
     <div class="dials" id="rings"></div>
     <div class="card detail" id="detail"></div>
+    <div class="card" id="trToday" hidden></div>
 
     <div class="card">
       <h2>Day score</h2>
@@ -294,6 +327,31 @@ nav{grid-template-columns:repeat(4,1fr)}
     </div>
   </section>
 
+  <!-- TRAIN -->
+  <section class="view" id="v-train" hidden>
+    <div class="card pulse">
+      <div class="pulse-now">
+        <svg class="beat" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.4C1.1 8.2 3.3 4.5 6.9 4.5c2 0 3.6 1.1 5.1 2.9 1.5-1.8 3.1-2.9 5.1-2.9 3.6 0 5.8 3.7 4.4 7.1C19.5 16.4 12 21 12 21z"/></svg>
+        <div><span class="num" id="pNow">–</span><span class="u">bpm</span><small id="pAt">No heart rate yet</small></div>
+      </div>
+      <button class="btn" id="pulseBtn">Check pulse now</button>
+      <p class="note" id="pulseNote" style="margin:0">Runs your Shortcut, which reads the Watch's latest heart rate from Health and sends it here.</p>
+    </div>
+    <div class="card">
+      <h2>Trainings <span class="sub" id="trDay"></span></h2>
+      <div id="sessions"></div>
+    </div>
+    <div class="card">
+      <h2>Last 7 days</h2>
+      <div class="metrics" id="trWeek"></div>
+    </div>
+    <div class="card">
+      <h2>Coming up</h2>
+      <div id="trNext"></div>
+      <div class="msg" id="calMsg"></div>
+    </div>
+  </section>
+
   <!-- SETUP -->
   <section class="view" id="v-setup" hidden>
     <div class="card" id="lastImpCard" hidden>
@@ -319,6 +377,14 @@ nav{grid-template-columns:repeat(4,1fr)}
         <label class="field"><span>Age</span><input type="number" inputmode="numeric" id="sAge" min="10" max="90"></label>
       </div>
       <p class="note">The charge banner shows up <b id="leadTxt">60</b> minutes before bedtime, so your watch is full enough to track sleep.</p>
+    </div>
+
+    <div class="card">
+      <h2>Trainings</h2>
+      <label class="field"><span>Calendar words for trainings</span><input id="sCal" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="note" style="margin-top:-6px">Events in your Google Calendar whose title starts a word with one of these count as trainings. Separate with commas.</p>
+      <label class="field"><span>Shortcut name (for Check pulse)</span><input id="sSc" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="note" style="margin-top:-6px">Exactly as it's called in the Shortcuts app.</p>
     </div>
 
     <div class="card">
@@ -388,6 +454,7 @@ nav{grid-template-columns:repeat(4,1fr)}
 <nav>
   <button data-v="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
   <button data-v="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Trends</button>
+  <button data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Train</button>
   <button data-v="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>Coach</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Setup</button>
 </nav>
@@ -452,6 +519,14 @@ const save = (push = true) => { try { localStorage.setItem(KEY, JSON.stringify(S
 /* ---------- sync through your own Google Sheet (see sync/Code.gs) ---------- */
 const SK = 'dailyscore.sync';
 let SY = {url:'', hash:{}, setHash:'', at:0, err:'', inboxAt:0};
+// Trainings from your Google Calendar (only events matching your words), fetched by the sync script
+const CALK = 'dailyscore.cal';
+let CAL = {ev:[], at:0, err:''};
+try { Object.assign(CAL, JSON.parse(localStorage.getItem(CALK)||'{}')); } catch(e) {}
+const saveCAL = () => { try { localStorage.setItem(CALK, JSON.stringify(CAL)); } catch(e) {} };
+const DEF_CAL = 'badminton, бадминтон, gym, зал, workout, тренировка';
+const calKeys = () => String(S.set.calKeys ?? DEF_CAL).split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+let pulseWait = 0;
 // Your sync script. A copy of the app with no sync link (iPhone clears Safari's site data now and then)
 // still posts each Shortcut import here, and connected copies collect it on their next sync.
 const INBOX = 'https://script.google.com/macros/s/AKfycbzI15YMNrBdfK5tfq9nDs2O3I3MORnO4MF9ZKW4OhNl-St-uqNhM10HtdfPpd6NmIRHdg/exec';
@@ -469,7 +544,7 @@ async function sync() {
     const now = Date.now(), days = {};
     for (const k in S.days) { const d = S.days[k]; if (d.demo) continue; const h = strip(d);
       if (h === EMPTY && !SY.hash[k]) continue; if (SY.hash[k] !== h) { d.u = now; days[k] = d; } }
-    const body = {days, inboxAt: SY.inboxAt||0};
+    const body = {days, inboxAt: SY.inboxAt||0, cal: calKeys()};
     if (SY.setHash !== JSON.stringify(S.set)) { S.setU = now; body.set = S.set; body.setU = now; }
     const r = await fetch(SY.url, {method:'POST', body: JSON.stringify(body), headers:{'Content-Type':'text/plain;charset=utf-8'}});
     const o = await r.json();
@@ -488,6 +563,9 @@ async function sync() {
         mergeDay(day(it.day), x); fromInbox = changed = true; SY.inboxErr = ''; }
       catch(e) { SY.inboxErr = 'An import from ' + it.day + ' could not be read (' + (e && e.message || e) + ')'; }
       SY.inboxAt = it.id; }
+    if (Array.isArray(o.cal)) { const was = JSON.stringify(CAL.ev); CAL = {ev: o.cal, at: Date.now(), err: ''}; saveCAL(); if (was !== JSON.stringify(o.cal)) changed = true; }
+    else if (o.calErr) { CAL.err = o.calErr; saveCAL(); changed = true; }
+    if (fromInbox && pulseWait) { pulseWait = 0; const t = $('toast'); t.textContent = 'Pulse updated from your Watch'; t.hidden = false; setTimeout(() => t.hidden = true, 3500); }
     SY.setHash = JSON.stringify(S.set);
     SY.at = Date.now(); SY.err = '';
     save(false);
@@ -826,7 +904,141 @@ function renderSetup() {
   $('chargeAt').textContent = chargeTime();
   $('notifTxt').textContent = `Charge your Apple Watch now 🔋 Bed at ${S.set.bed} — a full watch means a sleep score tomorrow.`;
 }
-function render() { $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches); $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); }
+/* ---------- trainings: calendar + heart rate ---------- */
+const KINDS = {badminton:{i:'🏸', c:'#3ddc97', n:'Badminton'}, gym:{i:'🏋️', c:'#5fb4ff', n:'Gym'}, workout:{i:'🏃', c:'#ffd60a', n:'Workout'}, detected:{i:'⚡', c:'#ff9f0a', n:'Workout'}};
+const ZC = ['#5fb4ff','#3ddc97','#ffd60a','#ff9f0a','#ff3b4e'], ZN = ['Easy','Fat burn','Aerobic','Threshold','Max'];
+const kindOf = t => { t = String(t).toLowerCase(); return /badminton|бадминтон/.test(t) ? 'badminton' : /gym|зал|качалк|strength|weights|силов|fitness|фитнес/.test(t) ? 'gym' : 'workout'; };
+// "active" pulse for a training: at least 55% of your max, and 35 above your resting rate
+const trThr = k => { const d = S.days[k] || {}; return Math.round(Math.max(.55 * maxHR(), (has(d.rhr) ? d.rhr : 60) + 35)); };
+// heart rate minute by minute (0 = nothing); a reading counts for up to 10 minutes, as in strain
+function hrMin(k) {
+  const h = (S.days[k] || {}).hrd; if (!h) return null;
+  const out = new Array(1440).fill(0);
+  if (h.m && h.m.length === 1440) { let last = 0, li = -99;
+    for (let i = 0; i < 1440; i++) { if (h.m[i]) { last = h.m[i]; li = i; out[i] = last; } else if (last && i - li < 10) out[i] = last; } }
+  else (h.b || []).forEach((v, j) => { if (v) for (let i = j*10; i < j*10 + 10; i++) out[i] = v; });
+  return out;
+}
+// stretches of raised pulse: 12+ active minutes over 15+ minutes, pauses up to 8 minutes allowed
+function detectRuns(m, thr) {
+  const runs = []; let s = -1, lastUp = -1, up = 0;
+  for (let i = 0; i <= 1440; i++) {
+    const hi = i < 1440 && m[i] >= thr;
+    if (hi) { if (s < 0) { s = i; up = 0; } lastUp = i; up++; }
+    else if (s >= 0 && (i - lastUp > 8 || i === 1440)) { if (up >= 12 && lastUp - s + 1 >= 15) runs.push([s, lastUp + 1]); s = -1; }
+  }
+  return runs;
+}
+function trStats(k, a, b) {
+  const m = hrMin(k); if (!m) return null;
+  const MX = maxHR(), thr = trThr(k), z = [0,0,0,0,0]; let n = 0, sum = 0, mx = 0, act = 0, tr = 0;
+  for (let i = Math.max(0, a); i < Math.min(1440, b); i++) { const v = m[i]; if (!v) continue;
+    n++; sum += v; if (v > mx) mx = v; if (v >= thr) act++;
+    const p = v / MX, zi = p >= .9 ? 4 : p >= .8 ? 3 : p >= .7 ? 2 : p >= .6 ? 1 : p >= .5 ? 0 : -1;
+    if (zi >= 0) { z[zi]++; tr += [.5,1.5,3,5,8][zi]; } }
+  if (n < 5) return null;
+  return {n, avg: Math.round(sum / n), max: mx, act, z, load: Math.round(21 * (1 - Math.exp(-tr / 250)) * 10) / 10};
+}
+function sessions(k) {
+  const t0 = fromKey(k).getTime(), t1 = t0 + 864e5, now = Date.now(), m = hrMin(k), runs = m ? detectRuns(m, trThr(k)) : [], used = new Set(), out = [];
+  for (const e of CAL.ev || []) { if (e.s < t0 || e.s >= t1) continue;
+    const ea = Math.floor((e.s - t0) / 6e4), eb = Math.ceil((Math.min(e.e, t1) - t0) / 6e4);
+    let a = 1e9, b = -1;   // the raised-pulse stretch that goes with it, if any (from 30 min before to 30 min after)
+    runs.forEach((r, i) => { if (!used.has(i) && r[0] < eb + 30 && r[1] > ea - 30) { used.add(i); a = Math.min(a, r[0]); b = Math.max(b, r[1]); } });
+    const found = b > 0; if (!found) { a = ea; b = eb; }
+    const st = e.s > now ? null : trStats(k, a, b);
+    const state = e.s > now ? 'next' : e.e > now ? 'now' : !st ? 'nodata' : found && st.act >= 10 ? 'done' : 'light';
+    out.push({kind: kindOf(e.t), title: e.t, s: e.s, e: e.e, a, b, found, st, state, cal: true}); }
+  runs.forEach((r, i) => { if (used.has(i)) return;
+    out.push({kind: 'detected', title: 'Workout', s: t0 + r[0]*6e4, e: t0 + r[1]*6e4, a: r[0], b: r[1], found: true, st: trStats(k, r[0], r[1]), state: 'done', cal: false}); });
+  return out.sort((x, y) => x.s - y.s);
+}
+function sesChart(k, a, b) {
+  const h = (S.days[k] || {}).hrd; if (!h) return '';
+  const A = Math.max(0, a - 15), B = Math.min(1440, b + 15), W = 320, H = 74, thr = trThr(k), pts = [];
+  if (h.m && h.m.length === 1440) { for (let i = A; i < B; i++) if (h.m[i]) pts.push([i, h.m[i]]); }
+  else (h.b || []).forEach((v, j) => { const i = j*10 + 5; if (v && i >= A && i < B) pts.push([i, v]); });
+  if (pts.length < 2) return '';
+  const vs = pts.map(p => p[1]), lo = Math.min(thr - 20, ...vs) - 4, hi = Math.max(thr + 10, ...vs) + 4;
+  const X = i => (i - A) / (B - A) * W, Y = v => H - 4 - (v - lo) / (hi - lo) * (H - 10);
+  let d = '', prev = -99;
+  for (const [i, v] of pts) { d += (i - prev > 10 ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); prev = i; }
+  const t0 = fromKey(k).getTime(), lab = i => tm(t0 + i * 6e4);
+  return `<svg class="seschart" viewBox="0 0 ${W} ${H + 14}" role="img" aria-label="Heart rate during this training">
+    <rect x="${X(a).toFixed(1)}" y="0" width="${Math.max(1, X(b) - X(a)).toFixed(1)}" height="${H}" rx="6" fill="rgba(255,77,109,.09)"/>
+    <line x1="0" x2="${W}" y1="${Y(thr).toFixed(1)}" y2="${Y(thr).toFixed(1)}" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 4"/>
+    <text x="${W - 2}" y="${(Y(thr) - 3).toFixed(1)}" class="ax" text-anchor="end">active ${thr}</text>
+    <path d="${d}" fill="none" stroke="url(#hrg2)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <defs><linearGradient id="hrg2" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient></defs>
+    <text x="0" y="${H + 12}" class="ax">${lab(A)}</text><text x="${W}" y="${H + 12}" class="ax" text-anchor="end">${lab(B)}</text>
+  </svg>`;
+}
+const BADGE = {done:['Done','var(--green)'], light:['Light','var(--yellow)'], nodata:['No pulse data','var(--mute)'], next:['Planned','var(--blue)'], now:['Now','var(--red)']};
+function sesCard(x, k) {
+  const K = KINDS[x.kind], st = x.st, bd = BADGE[x.state], t0 = fromKey(k).getTime();
+  const when = x.cal ? `${tm(x.s)}–${tm(x.e)} · calendar` + (x.found && st ? ` · active ${tm(t0 + x.a*6e4)}–${tm(t0 + x.b*6e4)}` : '') : `${tm(x.s)}–${tm(x.e)} · found in your pulse`;
+  let h = `<div class="ses"><div class="ses-h"><span class="ses-i" style="background:${K.c}22;color:${K.c}" aria-hidden="true">${K.i}</span>
+    <div><b>${esc(x.cal ? x.title : K.n)}</b><small>${when}</small></div><em style="color:${bd[1]}">${bd[0]}</em></div>`;
+  if (st) { const zt = st.z.reduce((a, b) => a + b, 0) || 1;
+    h += `<div class="metrics">
+      <div class="m"><small>Active</small><div class="num">${st.act >= 60 ? Math.floor(st.act/60) + ':' + pad(st.act%60) : st.act + '<em>m</em>'}</div></div>
+      <div class="m"><small>Avg</small><div class="num">${st.avg}</div></div>
+      <div class="m"><small>Peak</small><div class="num">${st.max}</div></div>
+      <div class="m"><small>Strain</small><div class="num">${st.load}</div></div></div>
+      <div class="zbar" role="img" aria-label="Time in heart-rate zones">${st.z.map((v, i) => v ? `<i style="width:${v / zt * 100}%;background:${ZC[i]}"></i>` : '').join('')}</div>
+      <div class="zleg">${st.z.map((v, i) => v ? `<span><i style="background:${ZC[i]}"></i>${ZN[i]} ${hm(v)}</span>` : '').join('')}</div>
+      ${sesChart(k, x.a, x.b)}`; }
+  if (x.state === 'nodata') h += `<p class="note">No heart rate from the Watch in this time. Wear it and tap <b>Check pulse now</b> after training.</p>`;
+  else if (x.state === 'light') h += `<p class="note">Your pulse stayed under ${trThr(k)} most of the time, so this looks light, or it didn't happen.</p>`;
+  else if (x.state === 'next') h += `<p class="note">Starts ${dayWord(x.s)} at ${tm(x.s)}.</p>`;
+  else if (x.state === 'now') h += `<p class="note">Going on now. Start a workout on the Watch for a precise pulse, then tap <b>Check pulse now</b> when you finish.</p>`;
+  return h + '</div>';
+}
+const dayWord = t => { const k = keyOf(new Date(t)); return k === today() ? 'today' : k === addDays(today(), 1) ? 'tomorrow' : new Date(t).toLocaleDateString([], {weekday:'long'}); };
+function lastPulse() {
+  for (let i = 0; i < 2; i++) { const k = addDays(today(), -i), h = (S.days[k] || {}).hrd; if (!h) continue;
+    if (h.m && h.m.length === 1440) { for (let j = 1439; j >= 0; j--) if (h.m[j]) return {v: h.m[j], t: fromKey(k).getTime() + j*6e4}; }
+    else if (h.to) { const b = h.b || []; for (let j = 143; j >= 0; j--) if (b[j]) return {v: b[j], t: h.to}; } }
+  return null;
+}
+function renderTrain() {
+  const lp = lastPulse();
+  $('pNow').textContent = lp ? lp.v : '–';
+  $('pAt').textContent = lp ? `${dayWord(lp.t) === 'today' ? '' : dayWord(lp.t) + ' '}at ${tm(lp.t)} · ${hm((Date.now() - lp.t) / 6e4)} ago` : 'No heart rate yet';
+  $('pulseBtn').disabled = !!pulseWait; $('pulseBtn').textContent = pulseWait ? 'Waiting for your Watch…' : 'Check pulse now';
+  $('pulseNote').textContent = pulseWait ? 'Back from Shortcuts? The new reading arrives in a few seconds.' : `Runs your “${S.set.sc || 'DailyScore'}” Shortcut, which reads the Watch's latest heart rate from Health and sends it here.`;
+  const ss = sessions(cur);
+  $('trDay').textContent = cur === today() ? '· today' : '· ' + fromKey(cur).toLocaleDateString([], {weekday:'short', day:'numeric', month:'short'});
+  $('sessions').innerHTML = ss.length ? ss.map(x => sesCard(x, cur)).join('')
+    : `<p class="empty">No trainings ${cur === today() ? 'today' : 'this day'}. Ones in your calendar show up here, and so does any stretch of raised pulse (12+ minutes above ${trThr(cur)} bpm).</p>`;
+  // last 7 days
+  let done = 0, planned = 0, calDone = 0, act = 0, load = 0; const by = {};
+  for (let i = 0; i < 7; i++) for (const x of sessions(addDays(cur, -i))) {
+    if (x.cal && x.state !== 'next') { planned++; if (x.state === 'done') calDone++; }
+    if (x.state === 'done') { done++; by[x.kind] = (by[x.kind] || 0) + 1; act += x.st ? x.st.act : 0; load += x.st ? x.st.load : 0; } }
+  const tile = (l, v, u = '') => `<div class="m${v === '–' ? ' miss' : ''}"><small>${l}</small><div class="num">${v}${u ? `<em>${u}</em>` : ''}</div></div>`;
+  $('trWeek').innerHTML = tile('Trainings', done) + tile('Calendar done', planned ? `${calDone}/${planned}` : '–') + tile('Active time', act ? hm(act) : '–') + tile('Training strain', done ? Math.round(load * 10) / 10 : '–')
+    + Object.keys(by).map(kd => tile(KINDS[kd].i + ' ' + (kd === 'detected' ? 'Other' : KINDS[kd].n), by[kd])).join('');
+  // coming up
+  const now = Date.now(), nx = (CAL.ev || []).filter(e => e.e > now && e.s < now + 8 * 864e5).slice(0, 6);
+  $('trNext').innerHTML = nx.length ? nx.map(e => { const K = KINDS[kindOf(e.t)];
+    return `<div class="nxt"><span class="ses-i" style="background:${K.c}22;color:${K.c}" aria-hidden="true">${K.i}</span><div><b>${esc(e.t)}</b><small>${dayWord(e.s)[0].toUpperCase() + dayWord(e.s).slice(1)}, ${tm(e.s)}–${tm(e.e)}</small></div></div>`; }).join('')
+    : `<p class="empty">Nothing in the next week.</p>`;
+  const cm = $('calMsg'), ks = calKeys().join(', ');
+  if (!SY.url) { cm.className = 'msg'; cm.textContent = 'Turn on Sync (Setup) to see trainings from your Google Calendar.'; }
+  else if (CAL.err) { cm.className = 'msg err'; cm.textContent = /permission|authori|access|scope/i.test(CAL.err) ? 'Calendar isn’t connected yet: in your sync script run connectCalendar() once and allow Calendar, then deploy a new version.' : 'Calendar: ' + CAL.err; }
+  else if (!CAL.at) { cm.className = 'msg'; cm.textContent = 'Waiting for your calendar… If this stays, update your sync script (sync/Code.gs) and deploy a new version.'; }
+  else { cm.className = 'msg'; cm.textContent = `${(CAL.ev || []).length} matching event${(CAL.ev || []).length === 1 ? '' : 's'} in your calendar · words: ${ks}`; cm.style.color = 'var(--mute)'; }
+  // Today tab: compact list
+  const tt = $('trToday');
+  tt.hidden = !ss.length;
+  if (ss.length) tt.innerHTML = `<h2>Trainings</h2>` + ss.map(x => { const K = KINDS[x.kind], bd = BADGE[x.state];
+    return `<div class="trrow"><span aria-hidden="true">${K.i}</span><div><b>${esc(x.cal ? x.title : K.n)}</b> <small>${tm(x.s)}–${tm(x.e)}${x.st ? ` · avg ${x.st.avg} · strain ${x.st.load}` : ''}</small></div><em style="color:${bd[1]}">${bd[0]}</em></div>`; }).join('')
+    + `<div class="row"><button class="btn alt" data-goto="train">Open Train</button></div>`;
+  if (document.activeElement !== $('sCal')) $('sCal').value = S.set.calKeys ?? DEF_CAL;
+  if (document.activeElement !== $('sSc')) $('sSc').value = S.set.sc || 'DailyScore';
+}
+function render() { $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches); $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); renderTrain(); }
 
 /* ---------- import ---------- */
 const ALIASES = {hrv:'hrv', rhr:'rhr', resting:'rhr', sleep:'sleep', kcal:'kcal', energy:'kcal', active:'kcal', cal:'kcal', ex:'ex', exercise:'ex', steps:'steps', step:'steps'};
@@ -907,15 +1119,17 @@ function parseRich(txt, now) {
 
   // Heart rate: 10-minute averages for the day chart, and time in heart-rate zones for strain
   { const hr = pairs('hr','hrd',val).filter(p => p.n > 25 && p.n < 230).sort((a,b) => a.t - b.t), mx = maxHR(), g = {};
-    hr.forEach((p, i) => { const d = g[p.k] || (g[p.k] = {b: new Array(144).fill(null), c: new Array(144).fill(0), z:[0,0,0,0,0], trimp:0, max:0, min:999, cov:0, first:p.t, last:p.t});
+    hr.forEach((p, i) => { const d = g[p.k] || (g[p.k] = {b: new Array(144).fill(null), c: new Array(144).fill(0), ms: new Array(1440).fill(0), mc: new Array(1440).fill(0), z:[0,0,0,0,0], trimp:0, max:0, min:999, cov:0, first:p.t, last:p.t});
       const nx = hr[i+1], dt = nx && nx.k === p.k ? Math.min(nx.t - p.t, 10*MIN) / MIN : 1, pct = p.n / mx;
       const z = pct >= .9 ? 4 : pct >= .8 ? 3 : pct >= .7 ? 2 : pct >= .6 ? 1 : pct >= .5 ? 0 : -1;
       if (z >= 0) { d.z[z] += dt; d.trimp += dt * [0.5,1.5,3,5,8][z]; }
       const dt0 = new Date(p.t), slot = Math.floor((dt0.getHours()*60 + dt0.getMinutes()) / 10);
       d.b[slot] = (d.b[slot] || 0) + p.n; d.c[slot]++;
+      const mi = dt0.getHours()*60 + dt0.getMinutes(); d.ms[mi] += p.n; d.mc[mi]++;
       d.max = Math.max(d.max, p.n); d.min = Math.min(d.min, p.n); d.last = p.t; d.cov += dt; });
     for (const k in g) { const d = g[k];
-      put(k, 'hrd', {b: d.b.map((x,i) => x === null ? null : Math.round(x / d.c[i])), z: d.z.map(Math.round), trimp: Math.round(d.trimp), max: d.max, min: d.min, cov: Math.round(d.cov), from: d.first, to: d.last}); } }
+      put(k, 'hrd', {b: d.b.map((x,i) => x === null ? null : Math.round(x / d.c[i])), z: d.z.map(Math.round), trimp: Math.round(d.trimp), max: d.max, min: d.min, cov: Math.round(d.cov), from: d.first, to: d.last,
+        m: d.ms.map((x,i) => d.mc[i] ? Math.round(x / d.mc[i]) : 0)}); } }
 
   // Today: the watch has no HRV or resting HR yet in the morning, so fall back to yesterday's, as Health does
   const t = days[todayK] || {};
@@ -948,11 +1162,11 @@ function mergeDay(d, o) { for (const f in o) { if (f === 'hrd' && d.hrd && (d.hr
 function applyData(k, o) { clearDemo(); mergeDay(day(k), o); save(); render(); }
 
 /* ---------- events ---------- */
-const views = ['today','trends','coach','setup'];
+const views = ['today','trends','train','coach','setup'];
 function show(v) {
   views.forEach(x => { $('v-'+x).hidden = x !== v; });
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
-  $('prev').parentElement.style.visibility = v === 'today' ? 'visible' : 'hidden';
+  $('prev').parentElement.style.visibility = v === 'today' || v === 'train' ? 'visible' : 'hidden';
   window.scrollTo(0,0);
   if (v === 'coach') { renderChat(); requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
 }
@@ -962,6 +1176,14 @@ $('next').addEventListener('click', () => { if (cur < today()) { cur = addDays(c
 $('habits').addEventListener('change', e => { const id = e.target.dataset.h; if (!id) return; day(cur).habits[id] = e.target.checked; save(); render(); });
 $('rings').addEventListener('click', e => { const b = e.target.closest('[data-dial]'); if (!b) return; sel = b.dataset.dial; renderToday(); });
 $('clearDemo').addEventListener('click', () => { clearDemo(); render(); });
+$('trToday').addEventListener('click', e => { const b = e.target.closest('[data-goto]'); if (b) show(b.dataset.goto); });
+$('pulseBtn').addEventListener('click', () => {
+  pulseWait = Date.now(); renderTrain();
+  setTimeout(() => { if (pulseWait && !document.hidden) { pulseWait = 0; renderTrain(); } }, 4000);   // Shortcuts didn't open
+  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(S.set.sc || 'DailyScore');
+});
+$('sCal').addEventListener('change', () => { S.set.calKeys = $('sCal').value.trim(); save(); render(); if (SY.url) sync(); });
+$('sSc').addEventListener('change', () => { const v = $('sSc').value.trim(); if (v) { S.set.sc = v; save(); render(); } });
 $('chargeDone').addEventListener('click', () => { day(today()).habits.charged = true; save(); render(); });
 
 const open = id => { const d = $(id); if (d.showModal) d.showModal(); else d.setAttribute('open',''); };
@@ -1097,7 +1319,11 @@ syncFromHash();
 if (SY.url && !/[?&]sync=/.test(location.search)) history.replaceState(null, '', location.pathname + '?sync=' + encodeURIComponent(SY.url) + location.hash);
 render(); renderSync(); sync(); connectFromHash();
 setInterval(renderCharge, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (cur > today()) cur = today(); render(); sync(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (cur > today()) cur = today(); render(); sync();
+  // back from Check pulse: the Shortcut's data reaches the sync script a few seconds later
+  if (pulseWait) { if (Date.now() - pulseWait > 5 * 60e3) { pulseWait = 0; renderTrain(); }
+    else [6e3, 15e3, 30e3, 60e3].forEach(t => setTimeout(() => { if (pulseWait) sync(); }, t));
+    setTimeout(() => { if (pulseWait) { pulseWait = 0; renderTrain(); } }, 65e3); } } });
 }
 </script>
 </body>

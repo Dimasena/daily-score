@@ -87,6 +87,7 @@ function handle_(e, body) {
   }
   const KEY = props.getProperty('key');
   if (!KEY || p.k !== KEY) return out_({error: 'wrong key'});
+  const cal = body && body.cal ? cal_(body.cal) : {};
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -109,8 +110,45 @@ function handle_(e, body) {
     // A problem with the inbox must never stop the days from syncing
     let inbox = [];
     try { inbox = inboxRead_(inboxSheet_()).filter(r => r.id > since); } catch (err) {}
-    return out_({days: days, set: s.set || null, setU: s.setU || 0, inbox: inbox});
+    return out_(Object.assign({days: days, set: s.set || null, setU: s.setU || 0, inbox: inbox}, cal));
   } finally { lock.releaseLock(); }
+}
+
+/* ---------- calendar: your trainings ----------
+   The app sends its keywords (badminton, gym, …); only events whose title matches one of them come
+   back: title, start and end. Nothing else from your calendar leaves Google. Holiday calendars are
+   skipped. Cached 10 minutes so syncing stays quick.
+   First time: run connectCalendar() in the editor and allow Calendar, then deploy a new version. */
+function connectCalendar() { return CalendarApp.getDefaultCalendar().getName(); }
+function cal_(keys) {
+  keys = (Array.isArray(keys) ? keys : []).map(k => String(k).trim()).filter(k => k && k.length < 40).slice(0, 20);
+  if (!keys.length) return {cal: []};
+  const cache = CacheService.getScriptCache();
+  const ck = 'cal_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, keys.join('|').toLowerCase(), Utilities.Charset.UTF_8));
+  const hit = cache.get(ck);
+  if (hit) return JSON.parse(hit);
+  let out;
+  try {
+    const q = keys.map(k => k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp('(^|[^\\p{L}])(' + q + ')', 'iu');   // a keyword at the start of a word
+    const now = Date.now(), from = new Date(now - 35 * 864e5), to = new Date(now + 8 * 864e5), ev = [];
+    CalendarApp.getAllCalendars().forEach(c => {
+      if (/#holiday@|#contacts@|#weather@/.test(c.getId())) return;
+      c.getEvents(from, to).forEach(e => {
+        const t = e.getTitle() || '';
+        if (e.isAllDayEvent() || !re.test(t)) return;
+        const s = e.getStartTime().getTime();
+        ev.push({id: e.getId() + '@' + s, t: t.slice(0, 80), s: s, e: e.getEndTime().getTime()});
+      });
+    });
+    ev.sort((a, b) => a.s - b.s);
+    out = {cal: ev};
+    cache.put(ck, JSON.stringify(out), 600);
+  } catch (err) {
+    out = {calErr: String(err && err.message || err).slice(0, 200)};
+    cache.put(ck, JSON.stringify(out), 60);
+  }
+  return out;
 }
 
 function sheet_() {
