@@ -237,6 +237,27 @@ nav button{font-size:12px}
 .empty{color:var(--mute);font-size:14px;margin:0}
 .trrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.trrow:first-of-type{border-top:0}
 .trrow span{font-size:18px}.trrow small{color:var(--mute)}.trrow em{margin-left:auto;font-style:normal;font-weight:600;font-size:13px}
+/* food */
+nav{grid-template-columns:repeat(6,1fr);padding-left:4px;padding-right:4px}
+nav button{font-size:11px}
+.eat{display:flex;align-items:baseline;gap:8px}
+.eat .num{font-size:56px;line-height:1}
+.eatbar{height:10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin:10px 0 8px}
+.eatbar i{display:block;height:100%;border-radius:99px;background:var(--green)}
+.macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.meal{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--line);min-height:52px}
+.meal:first-child{border-top:0}
+.meal b{display:block;font-size:15px;line-height:1.3}
+.meal small{display:block;color:var(--mute);font-size:13px}
+.meal em{margin-left:auto;flex:none;font-style:normal;font:700 22px "Barlow Condensed",Inter,sans-serif}
+.macros .of{letter-spacing:0;text-transform:none;font-size:13px}
+#fPic{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:0 0 12px}
+#fPic[hidden],.row [hidden]{display:none}
+.fitems{list-style:none;margin:0 0 12px;padding:0;font-size:14px}
+.fitems li{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.fitems li:first-child{border-top:0}
+.fitems span:last-child{margin-left:auto;flex:none;color:var(--mute)}
+#dFood textarea{min-height:64px;height:64px;font:16px/1.4 Inter,system-ui,sans-serif;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -265,6 +286,8 @@ nav button{font-size:12px}
     <div class="dials" id="rings"></div>
     <div class="card detail" id="detail"></div>
     <div class="card" id="trToday" hidden></div>
+
+    <div class="card" id="foodToday"></div>
 
     <div class="card">
       <h2>Day score</h2>
@@ -352,6 +375,28 @@ nav button{font-size:12px}
     </div>
   </section>
 
+  <!-- FOOD -->
+  <section class="view" id="v-food" hidden>
+    <div class="card">
+      <h2>Eaten <span class="sub" id="fDay"></span></h2>
+      <div id="fSum"></div>
+      <div class="row">
+        <button class="btn" id="fPhoto">Add a photo</button>
+        <button class="btn alt" id="fText">Type it in</button>
+      </div>
+      <input type="file" id="fFile" accept="image/*" hidden>
+    </div>
+    <div class="card">
+      <h2>Meals</h2>
+      <div id="fMeals"></div>
+    </div>
+    <div class="card">
+      <h2>Last 7 days</h2>
+      <div class="bars" id="fBars"></div>
+      <p class="note" id="fAvg" style="margin:10px 0 0"></p>
+    </div>
+  </section>
+
   <!-- SETUP -->
   <section class="view" id="v-setup" hidden>
     <div class="card" id="lastImpCard" hidden>
@@ -377,6 +422,16 @@ nav button{font-size:12px}
         <label class="field"><span>Age</span><input type="number" inputmode="numeric" id="sAge" min="10" max="90"></label>
       </div>
       <p class="note">The charge banner shows up <b id="leadTxt">60</b> minutes before bedtime, so your watch is full enough to track sleep.</p>
+    </div>
+
+    <div class="card">
+      <h2>Food targets, per day</h2>
+      <div class="grid2">
+        <label class="field"><span>Calories (kcal)</span><input type="number" inputmode="numeric" id="sFk" min="1000" max="7000" step="50"></label>
+        <label class="field"><span>Protein (g)</span><input type="number" inputmode="numeric" id="sFp" min="20" max="400" step="5"></label>
+        <label class="field"><span>Fat (g)</span><input type="number" inputmode="numeric" id="sFf" min="20" max="300" step="5"></label>
+        <label class="field"><span>Carbs (g)</span><input type="number" inputmode="numeric" id="sFc" min="20" max="1000" step="5"></label>
+      </div>
     </div>
 
     <div class="card">
@@ -455,6 +510,7 @@ nav button{font-size:12px}
   <button data-v="today" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
   <button data-v="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Trends</button>
   <button data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>Train</button>
+  <button data-v="food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7M17 14c-2 0-3-2-3-5s1.5-6 3-6z"/></svg>Food</button>
   <button data-v="coach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>Coach</button>
   <button data-v="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Setup</button>
 </nav>
@@ -481,6 +537,26 @@ nav button{font-size:12px}
     </div>
     <div class="row"><button class="btn" type="submit">Save</button><button class="btn alt" type="button" data-close>Cancel</button></div>
   </form>
+</dialog>
+
+<dialog id="dFood">
+  <h2 id="fTitle">Add a meal</h2>
+  <img id="fPic" alt="Your meal" hidden>
+  <label class="field" style="margin:0"><span id="fNoteL">What is it?</span><textarea id="fNote" maxlength="500" placeholder="6 dumplings with meat, 1 tbsp smetana, tea with 2 sugars"></textarea></label>
+  <div class="row" style="margin:0 0 6px"><button class="btn" type="button" id="fGo">Estimate calories</button></div>
+  <div class="msg" id="fMsg" role="status"></div>
+  <ul class="fitems" id="fItems"></ul>
+  <form id="foodForm">
+    <label class="field"><span>Meal</span><input id="fName" type="text" maxlength="80" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="field"><span>Calories (kcal)</span><input id="fK" type="number" inputmode="decimal" min="0" max="10000" step="any" required></label>
+      <label class="field"><span>Protein (g)</span><input id="fP" type="number" inputmode="decimal" min="0" max="1000" step="any"></label>
+      <label class="field"><span>Fat (g)</span><input id="fF" type="number" inputmode="decimal" min="0" max="1000" step="any"></label>
+      <label class="field"><span>Carbs (g)</span><input id="fC" type="number" inputmode="decimal" min="0" max="1000" step="any"></label>
+    </div>
+    <div class="row"><button class="btn" type="submit">Save meal</button><button class="btn alt" type="button" id="fDel" hidden>Delete</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+  </form>
+  <p class="note">Photo estimates can be 20–30% off. The photo goes through your sync script to a free AI model and isn't saved in this app.</p>
 </dialog>
 
 <dialog id="dRestore">
@@ -553,7 +629,7 @@ async function sync() {
     if (S.demo && Object.keys(o.days||{}).length) { clearDemo(false); changed = true; }
     for (const k in o.days) { const sd = o.days[k], ld = S.days[k];
       if (!ld || ld.demo || (sd.u||0) > (ld.u||0)) { S.days[k] = sd; changed = true; }
-      SY.hash[k] = strip(S.days[k]); }
+      SY.hash[k] = strip(sd); }   // what the Sheet holds: an edit made while this sync was running still goes out next time
     if (o.set && (o.setU||0) > (S.setU||0)) { Object.assign(S.set, o.set); S.setU = o.setU; changed = true; }
     let fromInbox = false;
     for (const it of (o.inbox||[]).sort((a,b) => a.id - b.id)) { if (it.id <= (SY.inboxAt||0)) continue;
@@ -1038,7 +1114,7 @@ function renderTrain() {
   if (document.activeElement !== $('sCal')) $('sCal').value = S.set.calKeys ?? DEF_CAL;
   if (document.activeElement !== $('sSc')) $('sSc').value = S.set.sc || 'DailyScore';
 }
-function render() { $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches); $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); renderTrain(); }
+function render() { $('standalone').hidden = !!SY.url || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches); $('demo').hidden = !S.demo; renderToday(); renderTrends(); renderSetup(); renderCharge(); renderTrain(); renderFood(); }
 
 /* ---------- import ---------- */
 const ALIASES = {hrv:'hrv', rhr:'rhr', resting:'rhr', sleep:'sleep', kcal:'kcal', energy:'kcal', active:'kcal', cal:'kcal', ex:'ex', exercise:'ex', steps:'steps', step:'steps'};
@@ -1162,11 +1238,11 @@ function mergeDay(d, o) { for (const f in o) { if (f === 'hrd' && d.hrd && (d.hr
 function applyData(k, o) { clearDemo(); mergeDay(day(k), o); save(); render(); }
 
 /* ---------- events ---------- */
-const views = ['today','trends','train','coach','setup'];
+const views = ['today','trends','train','food','coach','setup'];
 function show(v) {
   views.forEach(x => { $('v-'+x).hidden = x !== v; });
   document.querySelectorAll('nav button').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
-  $('prev').parentElement.style.visibility = v === 'today' || v === 'train' ? 'visible' : 'hidden';
+  $('prev').parentElement.style.visibility = v === 'today' || v === 'train' || v === 'food' ? 'visible' : 'hidden';
   window.scrollTo(0,0);
   if (v === 'coach') { renderChat(); requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
 }
@@ -1207,6 +1283,7 @@ $('editForm').addEventListener('submit', e => {
 const setNum = (id, f, min, max) => $(id).addEventListener('change', () => { const v = parseFloat($(id).value); if (isFinite(v)) { S.set[f] = clamp(v,min,max); save(); render(); } });
 $('sBed').addEventListener('change', () => { if ($('sBed').value) { S.set.bed = $('sBed').value; save(); render(); } });
 setNum('sLead','lead',15,240); setNum('sNeed','need',5,11); setNum('sSteps','steps',1000,50000); setNum('sAge','age',10,90);
+setNum('sFk','fk',1000,7000); setNum('sFp','fp',20,400); setNum('sFf','ff',20,300); setNum('sFc','fc',20,1000);
 
 async function copy(text, btn) {
   try { await navigator.clipboard.writeText(text); const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1500); return true; }
@@ -1287,6 +1364,98 @@ $('askTxt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shift
 $('askForm').addEventListener('submit', e => { e.preventDefault(); const t = $('askTxt'); const q = t.value; t.value = ''; grow(); askCoach(q); });
 $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) askCoach(b.textContent); });
 $('coachClear').addEventListener('click', () => { if (coachBusy) return; CH = []; saveCH(); renderChat(); });
+
+/* ---------- food: meals from photos, estimated by a free vision model through sync/Code.gs ----------
+   A day's meals: S.days[k].meals = [{id, t, name, kcal, p, f, c, items:[{n, g, kcal}]}] (d.kcal is energy burned). */
+const FOOD_DEF = {fk:3300, fp:140, ff:95, fc:465};
+const foodT = f => S.set[f] || FOOD_DEF[f];
+const meals = k => ((S.days[k] || {}).meals) || [];
+const eaten = k => meals(k).reduce((a, m) => { for (const f of ['kcal','p','f','c']) a[f] += m[f] || 0; return a; }, {kcal:0, p:0, f:0, c:0});
+const n0 = v => Math.round(v).toLocaleString('en-US');
+function renderFood() {
+  const e = eaten(cur), T = foodT('fk'), left = T - e.kcal, any = meals(cur).length > 0;
+  const head = `<div class="eat"><span class="num">${n0(e.kcal)}</span><span class="sub">of ${n0(T)} kcal</span></div>
+    <div class="eatbar" aria-hidden="true"><i style="width:${clamp(e.kcal / T, 0, 1) * 100}%"></i></div>`;
+  const rest = left > 0 ? n0(left) + ' kcal to go' : 'Target reached' + (left < 0 ? ', ' + n0(-left) + ' over' : '');
+  $('fDay').textContent = '· ' + fmtLabel(cur);
+  $('fSum').innerHTML = head + `<div class="sub">${rest}</div><div class="macros">` +
+    [['Protein','p','fp'],['Fat','f','ff'],['Carbs','c','fc']].map(([l, f, t]) => `<div class="m"><small>${l}</small><span class="num">${n0(e[f])}</span><small class="of">of ${foodT(t)} g</small></div>`).join('') + '</div>';
+  $('fMeals').innerHTML = any ? meals(cur).map(m => `<button class="meal" type="button" data-meal="${esc(m.id)}"><span><b>${esc(m.name)}</b><small>${m.t ? tm(m.t) + ' · ' : ''}${n0(m.p || 0)} g protein</small></span><em>${n0(m.kcal)}</em></button>`).join('')
+    : '<p class="empty">Nothing logged yet. Take a photo of your next meal.</p>';
+  $('foodToday').innerHTML = `<h2>Food</h2>${head}<div class="sub">${n0(e.p)} of ${foodT('fp')} g protein · ${rest}</div><div class="row"><button class="btn alt" data-goto="food">${any ? 'Open Food' : 'Log a meal'}</button></div>`;
+  const keys = []; for (let i = 6; i >= 0; i--) keys.push(addDays(cur, -i));
+  const tot = keys.map(k => eaten(k).kcal), max = Math.max(T, ...tot);
+  $('fBars').innerHTML = keys.map((k, i) => `<div class="bar"><b>${tot[i] ? n0(tot[i]) : '–'}</b><i style="height:${tot[i] / max * 100}%;background:${tot[i] >= T * .95 ? 'var(--green)' : 'var(--blue)'}"></i><span>${fromKey(k).toLocaleDateString(undefined, {weekday:'short'})}</span></div>`).join('');
+  // today isn't finished, so it stays out of the average
+  const full = keys.filter(k => k !== today() && meals(k).length), avg = full.length ? full.reduce((a, k) => a + eaten(k).kcal, 0) / full.length : 0;
+  $('fAvg').textContent = full.length ? `Average ${n0(avg)} kcal over ${full.length} logged day${full.length > 1 ? 's' : ''}, not counting today. Target ${n0(T)}.` : 'Your average shows up after the first full day.';
+  for (const [id, f] of [['sFk','fk'],['sFp','fp'],['sFf','ff'],['sFc','fc']]) if (document.activeElement !== $(id)) $(id).value = foodT(f);
+}
+let FD = null;   // the meal open in the dialog: {k: day, id, t, img, items}
+const FF = {kcal:'fK', p:'fP', f:'fF', c:'fC'};
+const fMsg = (t, cls) => { $('fMsg').className = 'msg ' + (cls || ''); $('fMsg').textContent = t; };
+function renderItems() { $('fItems').innerHTML = (FD.items || []).map(x => `<li><span>${esc(x.n)}${x.g ? ` <small class="sub">${n0(x.g)} g</small>` : ''}</span><span>${n0(x.kcal)} kcal</span></li>`).join(''); }
+function openFood(m, img) {
+  FD = {k: cur, id: m ? m.id : '', t: m ? m.t : cur === today() ? Date.now() : 0, img: img || '', items: m ? m.items || [] : []};
+  $('fTitle').textContent = m ? 'Edit meal' : 'Add a meal';
+  $('fPic').hidden = !img; if (img) $('fPic').src = img; else $('fPic').removeAttribute('src');
+  $('fNote').value = ''; $('fName').value = m ? m.name : '';
+  for (const f in FF) $(FF[f]).value = m && has(m[f]) ? m[f] : '';
+  $('fDel').hidden = !m; foodState(false); fMsg(''); renderItems(); open('dFood');
+}
+function foodState(busy) {
+  const again = FD.items.length > 0;
+  $('fNoteL').textContent = again ? 'Anything wrong? Correct it and estimate again' : FD.img ? 'Anything to add? (optional)' : 'What is it?';
+  $('fGo').disabled = busy; $('fGo').textContent = busy ? 'Estimating…' : again ? 'Estimate again' : 'Estimate calories';
+}
+// Shrink before sending: 1024 px is plenty to recognise food
+function shrink(file) {
+  return new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const z = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * z)); c.height = Math.max(1, Math.round(im.naturalHeight * z));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .8)); };
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error('This photo could not be opened.')); };
+    im.src = u; });
+}
+async function estimate() {
+  const me = FD, note = $('fNote').value.trim();
+  if (!me.img && !note) { fMsg('Describe the meal first, or type the numbers below.', 'err'); return; }
+  if (!SY.url) { fMsg('Set up Sync on the Setup tab first: estimates go through your sync script. You can still type the numbers below.', 'err'); return; }
+  foodState(true); fMsg('This can take up to a minute.');
+  try {
+    const prev = me.items.map(x => `${x.n}${x.g ? ' ' + x.g + ' g' : ''}: ${x.kcal} kcal`).join('; ');
+    const r = await fetch(SY.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'food', key: new URL(SY.url).searchParams.get('k'), img: me.img, note, prev})});
+    const o = await r.json();
+    if (FD !== me) return;   // another meal was opened meanwhile
+    if (o.error) throw new Error(o.error);
+    if (!o.meal) throw new Error('Your sync script is an older version. Paste the new sync/Code.gs and deploy it.');
+    const m = o.meal; me.items = m.items || [];
+    $('fName').value = m.name; for (const f in FF) $(FF[f]).value = m[f];
+    renderItems(); $('fNote').value = '';
+    fMsg((m.lo && m.hi ? `Likely ${n0(m.lo)}–${n0(m.hi)} kcal. ` : '') + (m.note || 'Check it, then save.'), 'ok');
+  } catch(e) { if (FD === me) fMsg('No estimate: ' + String(e && e.message || e), 'err'); }
+  if (FD === me) foodState(false);
+}
+$('fPhoto').addEventListener('click', () => { $('fFile').value = ''; $('fFile').click(); });
+$('fFile').addEventListener('change', async () => { const f = $('fFile').files[0]; if (!f) return;
+  try { openFood(null, await shrink(f)); estimate(); }
+  catch(e) { const t = $('toast'); t.textContent = String(e.message || e); t.hidden = false; setTimeout(() => t.hidden = true, 5000); } });
+$('fText').addEventListener('click', () => openFood(null));
+$('fGo').addEventListener('click', estimate);
+$('dFood').addEventListener('close', () => { FD = null; });
+$('fMeals').addEventListener('click', e => { const b = e.target.closest('[data-meal]'); if (!b) return; const m = meals(cur).find(x => x.id === b.dataset.meal); if (m) openFood(m); });
+$('foodToday').addEventListener('click', e => { const b = e.target.closest('[data-goto]'); if (b) show(b.dataset.goto); });
+$('foodForm').addEventListener('submit', e => {
+  e.preventDefault(); if (!FD) return;
+  const m = {id: FD.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: FD.t, name: $('fName').value.trim() || 'Meal', items: FD.items};
+  for (const f in FF) m[f] = Math.round(clamp(parseFloat($(FF[f]).value) || 0, 0, 10000));
+  clearDemo(); const d = day(FD.k), list = (d.meals || []).slice(), i = list.findIndex(x => x.id === m.id);
+  if (i >= 0) list[i] = m; else list.push(m);
+  d.meals = list; save(); render(); close($('foodForm'));
+});
+$('fDel').addEventListener('click', () => { if (!FD || !confirm('Delete this meal?')) return;
+  const d = day(FD.k); d.meals = (d.meals || []).filter(x => x.id !== FD.id); save(); render(); close($('foodForm')); });
 
 /* one-tap import when hosted on your own site: ...?d=hrv=55+sleep=7.4 */
 function urlData(){ const m = /[#&?]d=([^&#]*)/.exec(location.hash) || /[?&]d=([^&#]*)/.exec(location.search); if (!m) return '';
